@@ -28,7 +28,7 @@ and sensors on any computer (CPU, Linux and macOS), with the interface of f1tent
 | Tracks: map_server maps, duct tracks, polylines -> MuJoCo walls (`sim_lite.world`) | done |
 | 2D lidar (Hokuyo, GL-5), chassis IMU (with the real IMU's noise), wheel speed | done |
 | `RaceEnv` (`reset` / `step`, f1tenth_gym style), wall and car contacts, laps | done |
-| Camera, the lab hall | next |
+| Camera (MuJoCo render) and the lab hall (from sim-assets) | done |
 | ROS 2 bridge (optional) | later |
 
 ## Install
@@ -36,6 +36,7 @@ and sensors on any computer (CPU, Linux and macOS), with the interface of f1tent
 ```bash
 git clone https://github.com/unicorn-racing/sim-lite.git && cd sim-lite
 pip install -e ".[test,viz]"   # numpy, pyyaml, mujoco, pillow, scipy (+ pytest, matplotlib)
+# Linux without a display: export MUJOCO_GL=egl (GPU) or osmesa, for the camera
 pytest                         # about 10 s
 python examples/pure_pursuit.py --track hall_oval_v1 --speed 3.5 --gif lap.gif
 ```
@@ -69,9 +70,29 @@ while not done:
 | `lidar="gl5"` | SOSLAB GL-5: 1500 beams, 270 deg, 40 Hz, range 0.05-10 m: it detects up to 10 m although its driver reports 25 m, the car's key limit on long straights (`GL5.with_(range_max=25.0)` for 25 m); noise not measured yet: 0 |
 | IMU | gyro and specific force at the IMU mount; `imu_noise="cv7"` adds the real IMU's white noise, bias and vibration |
 | wheel speed | `wheel_speed` [m/s], `erpm` (motor), `steering_angle` (wheel angle) |
+| `camera="front"` | 640 x 480 RGB, 25 Hz, about 129 x 115 deg (focal 5 mm, aperture 20.955 mm), at (0.316, 0, 0.051) from base_link: `images` (num_agents, 480, 640, 3), `image_time` |
 
 A scan is cast from one pose (no motion during the sweep yet). Speed on one CPU core: one step with a 40 Hz Hokuyo scan
 about 0.75 ms on the duct oval and about 1.6 ms on map f (616 wall boxes).
+
+## Camera and the lab hall
+
+<p align="center"><img src="docs/camera_views.png" width="720" alt="front camera: in the lab hall behind another car on the duct oval (left), on map f (right)"></p>
+
+```bash
+pip install usd-core                                         # once, only to convert
+python tools/convert_hall.py <sim-assets folder>             # -> ~/.local/share/sim-lite/hall_v2 (or $SIM_LITE_ASSETS)
+```
+
+```python
+env = RaceEnv("hall_oval_v1", camera="front", hall=True)    # the duct oval where it lies in the hall
+obs, *_ = env.reset()
+obs["images"][0]                                             # (480, 640, 3) uint8
+```
+
+- The camera works on any track; the hall is optional. The lidar sees the hall too (walls, curtains, objects).
+- The camera's own car is hidden in its image; other cars are drawn as boxes.
+- One step with a 40 Hz scan, two cars with 25 Hz cameras and the hall: about 2 ms (GPU through EGL).
 
 ## Tracks
 

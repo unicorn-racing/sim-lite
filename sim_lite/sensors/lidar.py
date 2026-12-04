@@ -53,7 +53,7 @@ use ``GL5.with_(range_max=25.0)``. Range noise and the no-return value are not m
 
 LIDARS = {"hokuyo": HOKUYO, "gl5": GL5}
 
-RAY_GROUPS = np.array([1, 1, 0, 0, 0, 0], dtype=np.uint8)      # walls and cars, not the floor
+RAY_GROUPS = np.array([1, 1, 1, 0, 0, 0], dtype=np.uint8)      # walls, cars and the hall; not the floor
 
 
 def _multi_ray(model, data, pnt, vec, exclude_body, geomid, dist, nray, cutoff):
