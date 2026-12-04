@@ -61,9 +61,12 @@ def test_duct_track_lane_width():
     assert np.sort(d)[:2] == pytest.approx([1.1, 1.1], abs=1e-6)
 
 
-def test_duct_tube_faces_outwards_and_bulges_a_little():
+@pytest.mark.parametrize("clockwise", [False, True])
+def test_duct_tube_faces_outwards_and_bulges_a_little(clockwise):
     from sim_lite.world.duct_visual import hoops, tube
     pts = np.array([[0.0, 0.0], [5.0, 0.0], [5.0, 5.0], [0.0, 5.0]])
+    if clockwise:
+        pts = pts[::-1]
     v, f, uv = tube(pts, True, 0.4)
     tri = v[f]
     n = np.cross(tri[:, 1] - tri[:, 0], tri[:, 2] - tri[:, 0])

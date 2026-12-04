@@ -37,3 +37,6 @@ Files taken from other UNICORN Racing repositories (MIT):
 - The car's meshes are not in this repository: tools/convert_car.py makes them from sim-assets
   car/vehicles/UNICORN/UNICORN_5.usd (chassis SRC_dw, NUC, camera and Mid-360 CAD; see sim-assets PROVENANCE.md and
   NOTICE.md), released as sim-lite-car_unicorn_5-1.tar.gz. Frame constants from sim-isaac unicorn_sim/vehicles/UNICORN_5.py.
+- sim_lite/viewer/static/vendor/three.module.min.js, OrbitControls.js, OBJLoader.js
+    three.js r170 (https://github.com/mrdoob/three.js, npm package three@0.170.0), MIT License, Copyright 2010-2024
+    three.js authors; unchanged. The license is in sim_lite/viewer/static/vendor/LICENSE.three.

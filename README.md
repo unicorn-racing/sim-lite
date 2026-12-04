@@ -30,7 +30,7 @@ and sensors on any computer (CPU, Linux and macOS), with the interface of f1tent
 | `RaceEnv` (`reset` / `step`, f1tenth_gym style), wall and car contacts, laps | done |
 | Camera (MuJoCo render) and the lab hall (from sim-assets) | done |
 | Looks: the real car's meshes (wheels steer and spin), duct tubes with hoops, brighter light, chase view | done |
-| Live web viewer (three.js, any browser) | next |
+| Live web viewer (`sim-lite view`: three.js / WebGL in any browser, any GPU vendor) | done |
 
 ## Install
 
@@ -75,6 +75,24 @@ while not done:
 
 A scan is cast from one pose (no motion during the sweep yet). Speed on one CPU core: one step with a 40 Hz Hokuyo scan
 about 0.75 ms on the duct oval and about 1.6 ms on map f (616 wall boxes).
+
+## Watch it live in a browser
+
+<p align="center"><img src="docs/viewer.jpg" width="720" alt="sim-lite viewer in a browser: chase view of the car on the duct oval in the lab hall, the GL-5 scan in red"></p>
+
+```bash
+pip install -e ".[view]"           # websockets; three.js is in the repo (no npm, no internet needed)
+sim-lite fetch-hall && sim-lite fetch-car
+sim-lite view                      # a demo race at real time -> open http://127.0.0.1:8765 (next free port if taken)
+```
+
+- The browser draws everything (three.js, WebGL: NVIDIA, AMD, Intel, Apple), with soft shadows and lit materials, so the
+  simulation step does not get slower. Keys: `1` chase, `2` orbit (drag, scroll), `3` top, `[` `]` other car.
+- In your own loop: `viewer = Viewer(env)` once, then `viewer.update(obs)` after each `env.step` (cheap; the browser gets
+  the newest state 30 times a second).
+- It listens on 127.0.0.1 only. `--host 0.0.0.0` (or `Viewer(env, host="0.0.0.0")`) opens it to other computers on the
+  network: anyone who can reach the port can watch.
+- `sim-lite view --track f --cars 3 --speeds 3,2.5,2 --lidar hokuyo --no-hall` and so on; `--rate 2` runs at twice real time.
 
 ## Camera and the lab hall
 
