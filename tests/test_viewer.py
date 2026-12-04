@@ -13,6 +13,9 @@ from websockets.sync.client import connect  # noqa: E402
 from sim_lite import RaceEnv  # noqa: E402
 from sim_lite.viewer import Viewer, scene_of, state_of  # noqa: E402
 
+import os, sys  # noqa: E402,E401
+sys.path.insert(0, os.path.dirname(__file__))
+
 
 def free_port():
     s = socket.socket(); s.bind(("127.0.0.1", 0)); p = s.getsockname()[1]; s.close()
@@ -81,3 +84,31 @@ def test_scan_points_are_where_the_beams_end():
     r = obs["scans"][0]
     assert np.allclose(np.sort(np.hypot(p[:, 0] - lx, p[:, 1] - ly)), np.sort(r[r < 60]), atol=2e-3)
     assert scene_of(env)["car"] is None
+
+
+def test_agent_camera_image_is_sent_as_jpeg():
+    from test_camera import _can_render
+    if not _can_render():
+        pytest.skip("no OpenGL context")
+    env = RaceEnv("hall_oval_v1", lidar=None, camera="front", car_visual=False)
+    v = Viewer(env, port=free_port(), quiet=True)
+    try:
+        sc = json.loads(get(v.url + "/scene.json")[1])
+        assert sc["camera"]["width"] == 640 and sc["camera"]["rate_hz"] == 25.0
+        obs, *_ = env.reset()
+        v.update(obs)
+        got = {}
+        with connect(f"ws://127.0.0.1:{v.port}/ws") as ws:
+            for _ in range(4):
+                m = ws.recv(timeout=5)
+                got[type(m).__name__] = m
+                if len(got) == 2:
+                    break
+        jpg = got["bytes"]
+        assert jpg[:3] == b"\xff\xd8\xff"                                   # a JPEG
+        from io import BytesIO
+
+        from PIL import Image
+        assert Image.open(BytesIO(jpg)).size == (640, 480)
+    finally:
+        v.close()

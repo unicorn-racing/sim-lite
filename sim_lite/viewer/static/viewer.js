@@ -186,10 +186,23 @@ const scanZ = sc.lidar ? sc.base_link_height + sc.lidar.mount[2] : 0.18;
 
 // ---------------------------------------------------------------- state
 let state = null, connected = false;
+const camBox = document.getElementById('cam'), camImg = document.getElementById('camimg');
+if (sc.camera) {
+  document.getElementById('camlabel').textContent =
+    `what the agent sees: car ${0} front camera (MuJoCo render, ${sc.camera.width}×${sc.camera.height}, ${sc.camera.rate_hz} Hz)`;
+}
+let camUrl = null;
 function connect() {
   const ws = new WebSocket(`ws://${location.host}/ws`);
+  ws.binaryType = 'blob';
   ws.onopen = () => { connected = true; };
-  ws.onmessage = e => { state = JSON.parse(e.data); };
+  ws.onmessage = e => {
+    if (typeof e.data === 'string') { state = JSON.parse(e.data); return; }
+    const url = URL.createObjectURL(e.data);                // a JPEG: the ego car's camera image
+    camImg.onload = () => { if (camUrl) URL.revokeObjectURL(camUrl); camUrl = url; };
+    camImg.src = url;
+    camBox.style.display = 'block';
+  };
   ws.onclose = () => { connected = false; setTimeout(connect, 1000); };
 }
 connect();

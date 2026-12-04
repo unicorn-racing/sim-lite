@@ -10,7 +10,9 @@
         viewer.update(obs)                    # cheap: keeps the newest state, the browser gets it at ``rate_hz``
 
 Or ``sim-lite view`` (a demo race at real time). One port serves the page, the scene (track, ducts, hall and car
-meshes) and a WebSocket with the cars' poses, wheel angles and the ego scan. The browser does all the drawing, so the
+meshes) and a WebSocket with the cars' poses, wheel angles and the ego scan. If the env has a camera, the image the
+agent gets (MuJoCo's render, unchanged) is sent too, as JPEG at most at the camera rate, and shown small in a corner,
+so what a person sees (the browser's own drawing) is not mistaken for what the agent sees. The browser does all the drawing, so the
 simulation step does not get slower. It listens on 127.0.0.1 only unless ``host="0.0.0.0"`` is given.
 Needs ``pip install "sim-lite[view]"`` (websockets).
 """
@@ -64,6 +66,11 @@ def scene_of(env) -> dict:
     if env.lidar is not None:
         sp = env.lidar.spec
         sc["lidar"] = {"name": sp.name, "mount": list(sp.mount), "range_max": sp.range_max}
+    if env.camera is not None:
+        cs = env.camera
+        sc["camera"] = {"name": cs.name, "width": cs.width, "height": cs.height, "rate_hz": cs.rate_hz}
+    else:
+        sc["camera"] = None
     return sc
 
 
@@ -88,6 +95,15 @@ def state_of(env, obs, scan_every: int = 2) -> dict:
     return st
 
 
+def _jpeg(rgb, quality: int = 80) -> bytes:
+    import io
+
+    from PIL import Image
+    buf = io.BytesIO()
+    Image.fromarray(np.asarray(rgb, dtype=np.uint8)).save(buf, "JPEG", quality=quality)
+    return buf.getvalue()
+
+
 class Viewer:
     def __init__(self, env, host: str = "127.0.0.1", port: int = 8765, rate_hz: float = 30.0, quiet: bool = False):
         try:
@@ -97,6 +113,7 @@ class Viewer:
         self.env, self.host, self.port, self.rate_hz = env, host, port, rate_hz
         self._scene = json.dumps(scene_of(env)).encode()
         self._state = None
+        self._image = None                                  # (time, RGB array) of the newest ego camera image
         self._roots = {}
         from ..world.hall import assets_root
         for obj in (env.hall, env.car_visual):
@@ -119,6 +136,9 @@ class Viewer:
 
     def update(self, obs) -> None:
         self._state = state_of(self.env, obs)
+        imgs = obs.get("images")
+        if imgs is not None and (self._image is None or self._image[0] != obs["image_time"]):
+            self._image = (obs["image_time"], imgs[int(obs["ego_idx"])])     # encoded in the server thread
 
     def close(self) -> None:
         if self._loop is not None:
@@ -203,12 +223,16 @@ class Viewer:
         async with server:
             self.port = server.sockets[0].getsockname()[1]
             self._ready.set()
-            last = None
+            last, last_img = None, None
             while not self._stop.is_set():
                 st = self._state
                 if st is not None and st is not last and clients:
                     broadcast(clients, json.dumps(st))
                     last = st
+                img = self._image
+                if img is not None and img is not last_img and clients:
+                    broadcast(clients, _jpeg(img[1]))       # binary frame: the agent's camera image
+                    last_img = img
                 try:
                     await asyncio.wait_for(self._stop.wait(), 1.0 / self.rate_hz)
                 except asyncio.TimeoutError:

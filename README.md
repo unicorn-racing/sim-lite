@@ -88,6 +88,9 @@ sim-lite view                      # a demo race at real time -> open http://127
 
 - The browser draws everything (three.js, WebGL: NVIDIA, AMD, Intel, Apple), with soft shadows and lit materials, so the
   simulation step does not get slower. Keys: `1` chase, `2` orbit (drag, scroll), `3` top, `[` `]` other car.
+- With a camera (`sim-lite view` turns it on; `--no-camera` turns it off) the image the agent gets, MuJoCo's render as it
+  is, is shown small in the top right corner (JPEG, at most at the camera rate), so the browser's nicer drawing is not
+  mistaken for what the agent sees.
 - In your own loop: `viewer = Viewer(env)` once, then `viewer.update(obs)` after each `env.step` (cheap; the browser gets
   the newest state 30 times a second).
 - It listens on 127.0.0.1 only. `--host 0.0.0.0` (or `Viewer(env, host="0.0.0.0")`) opens it to other computers on the

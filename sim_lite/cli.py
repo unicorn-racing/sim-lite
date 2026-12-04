@@ -27,6 +27,7 @@ def main(argv=None):
     v.add_argument("--tires", default="normal")
     v.add_argument("--lidar", default="gl5")
     v.add_argument("--no-hall", action="store_true")
+    v.add_argument("--no-camera", action="store_true", help="do not render the agent's camera (no corner image)")
     v.add_argument("--host", default="127.0.0.1", help="0.0.0.0 makes it reachable from other computers")
     v.add_argument("--port", type=int, default=8765)
     v.add_argument("--rate", type=float, default=1.0, help="simulation speed: 1 = real time")
@@ -45,7 +46,8 @@ def view(a) -> None:
     from .viewer import Viewer
 
     hall = not a.no_hall and a.track == "hall_oval_v1"
-    env = RaceEnv(a.track, num_agents=a.cars, hall=hall, lidar=a.lidar, tires=a.tires, command_map="calibrated", laps_to_finish=10 ** 6)
+    env = RaceEnv(a.track, num_agents=a.cars, hall=hall, lidar=a.lidar, tires=a.tires, command_map="calibrated",
+                  laps_to_finish=10 ** 6, camera=None if a.no_camera else "front")
     speeds = [float(x) for x in a.speeds.split(",")]
     drivers = [CentrelineDriver(env.track.centerline, speeds[k % len(speeds)]) for k in range(a.cars)]
     viewer = Viewer(env, host=a.host, port=a.port)
