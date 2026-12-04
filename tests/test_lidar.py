@@ -74,3 +74,19 @@ def test_noise_level():
     lx = HOKUYO.mount[0]
     err = obs["scans"][0] - expected_room(lx, 0.0, HOKUYO.angles())
     assert np.std(err) == pytest.approx(HOKUYO.noise_std, rel=0.15)
+
+
+def test_gl5_sees_10_m_hokuyo_farther():
+    t = Track.from_polylines([[(12.27, -3.0), (12.27, 3.0)], [(9.27, -8.0), (9.27, -6.0)]], thickness=0.1, name="far walls")
+    for spec, sees_12 in ((GL5, False), (HOKUYO, True), (GL5.with_(range_max=25.0), True)):
+        env = RaceEnv(t, lidar=spec, scan_noise=False)
+        obs, *_ = env.reset(poses=[[0.0, 0.0, 0.0]])
+        r = obs["scans"][0]
+        mid = spec.beams // 2
+        assert spec.range_max >= 10.0
+        if sees_12:
+            # wall face at 12.22 m, laser at 0.27 m; GL-5's middle beam (1500 beams) is 0.09 deg off the axis
+            assert r[mid] == pytest.approx((12.27 - 0.05 - spec.mount[0]) / math.cos(spec.angles()[mid]), abs=1e-6)
+        else:
+            assert r[mid] == spec.no_return                                          # 11.95 m: beyond 10 m
+    assert GL5.range_max == 10.0

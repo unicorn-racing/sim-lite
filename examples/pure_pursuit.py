@@ -1,6 +1,6 @@
 """Drive laps with a pure-pursuit controller on the track's centre line and save a GIF.
 
-    python examples/pure_pursuit.py --track hall_oval_v1 --speed 4 --gif lap.gif
+    python examples/pure_pursuit.py --track hall_oval_v1 --speed 3.5 --gif lap.gif
 """
 from __future__ import annotations
 
@@ -29,7 +29,7 @@ def pure_pursuit(path: np.ndarray, x: float, y: float, yaw: float, lookahead: fl
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--track", default="hall_oval_v1")
-    ap.add_argument("--speed", type=float, default=4.0)
+    ap.add_argument("--speed", type=float, default=3.5)    # 4.0 runs wide into the outer duct on hall_oval_v1
     ap.add_argument("--laps", type=int, default=1)
     ap.add_argument("--tires", default="normal")
     ap.add_argument("--gif", default="")

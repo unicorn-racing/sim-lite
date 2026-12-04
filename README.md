@@ -66,7 +66,7 @@ while not done:
 | Sensor | Settings |
 |---|---|
 | `lidar="hokuyo"` | 1081 beams, 270 deg, 40 Hz, 3 mm noise, no return = 65.533, range 0.01-60 m (the car's urg_node) |
-| `lidar="gl5"` | SOSLAB GL-5: 1500 beams, 270 deg, 40 Hz, range 0.05-25 m (noise not measured yet: 0) |
+| `lidar="gl5"` | SOSLAB GL-5: 1500 beams, 270 deg, 40 Hz, range 0.05-10 m: it detects up to 10 m although its driver reports 25 m, the car's key limit on long straights (`GL5.with_(range_max=25.0)` for 25 m); noise not measured yet: 0 |
 | IMU | gyro and specific force at the IMU mount; `imu_noise="cv7"` adds the real IMU's white noise, bias and vibration |
 | wheel speed | `wheel_speed` [m/s], `erpm` (motor), `steering_angle` (wheel angle) |
 
