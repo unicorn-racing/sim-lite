@@ -20,10 +20,10 @@ from .world.hall import assets_root
 RELEASES = "https://github.com/unicorn-racing/sim-lite/releases/download"
 HALLS = {
     "hall_v2": {
-        "tag": "assets-hall_v2-1",
-        "file": "sim-lite-hall_v2-1.tar.gz",
-        "sha256": "45b6683faf96f816dda5b15e8ae2fa49bf33be2d0d5a3532e4d8850a3e7f0a12",
-        "source": "sim-assets ef997c4 hall_v2/hall_v2_flat.usda, converted by tools/convert_hall.py",
+        "tag": "assets-hall_v2-2",
+        "file": "sim-lite-hall_v2-2.tar.gz",
+        "sha256": "3ad53c241047b2595b422608a2101f6d2be060d755d5992ce2634b317777486b",
+        "source": "sim-assets ef997c4 hall_v2/hall_v2_flat.usda, converted by tools/convert_hall.py (double-sided triangles)",
     },
 }
 
