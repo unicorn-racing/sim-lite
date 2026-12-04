@@ -23,7 +23,7 @@ sim-lite = "sim_lite.cli:main"
 include = ["sim_lite*"]
 
 [tool.setuptools.package-data]
-sim_lite = ["vehicle/params/*.yaml", "data/tracks/*/*"]
+sim_lite = ["vehicle/params/*.yaml", "data/tracks/*/*", "data/textures/*"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

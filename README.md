@@ -29,6 +29,8 @@ and sensors on any computer (CPU, Linux and macOS), with the interface of f1tent
 | 2D lidar (Hokuyo, GL-5), chassis IMU (with the real IMU's noise), wheel speed | done |
 | `RaceEnv` (`reset` / `step`, f1tenth_gym style), wall and car contacts, laps | done |
 | Camera (MuJoCo render) and the lab hall (from sim-assets) | done |
+| Looks: the real car's meshes (wheels steer and spin), duct tubes with hoops, brighter light, chase view | done |
+| Live web viewer (three.js, any browser) | next |
 
 ## Install
 
@@ -53,7 +55,8 @@ while not done:
 
 - `obs` has f1tenth_gym's keys (`scans`, `poses_x`, `poses_y`, `poses_theta`, `linear_vels_x`, `linear_vels_y`,
   `ang_vels_z`, `collisions`, `lap_times`, `lap_counts`, `ego_idx`) plus `time`, `scan_time`, `imu_gyro`, `imu_accel`,
-  `wheel_speed`, `erpm`, `steering_angle`. Poses are those of `base_link` (rear-axle centre), as on the car.
+  `wheel_speed`, `erpm`, `steering_angle`. Poses are those of `base_link` (rear-axle centre, at wheel-centre height 0.0525 m), as on the car; sensor mounts are
+  measured from it (the lidar is 0.18 m above the floor).
 - Actions are Ackermann commands. `command_map="vesc_yaml"` (default) converts them like the real car's low-level stack,
   which is a little off (the car pulls about 2.5 deg right); `command_map="calibrated"` makes the steady-state wheel angle
   and speed equal to the command.
@@ -78,8 +81,9 @@ about 0.75 ms on the duct oval and about 1.6 ms on map f (616 wall boxes).
 <p align="center"><img src="docs/camera_views.png" width="720" alt="front camera: in the lab hall behind another car on the duct oval (left), on map f (right)"></p>
 
 ```bash
-sim-lite fetch-hall                                          # once: about 2 MB from the GitHub release, sha256 checked,
-                                                             # -> ~/.local/share/sim-lite/hall_v2 (or $SIM_LITE_ASSETS)
+sim-lite fetch-hall                                          # once: the hall, about 2 MB from the GitHub release
+sim-lite fetch-car                                           # once: the car's meshes, 0.3 MB
+                                                             # both sha256-checked, into ~/.local/share/sim-lite (or $SIM_LITE_ASSETS)
 ```
 
 To make the hall yourself from sim-assets instead: `pip install usd-core && python tools/convert_hall.py <sim-assets folder>`
@@ -91,11 +95,15 @@ obs, *_ = env.reset()
 obs["images"][0]                                             # (480, 640, 3) uint8
 ```
 
-- Rendering needs OpenGL. macOS and a Linux desktop work as they are. On Linux without a display set `MUJOCO_GL=egl`
+- Rendering needs OpenGL from any GPU vendor (or none). macOS and a Linux desktop work as they are. On Linux without a display set `MUJOCO_GL=egl`
   before importing sim_lite: EGL works with NVIDIA and with Mesa drivers (AMD, Intel). `MUJOCO_GL=osmesa` renders on the
   CPU without a GPU but needs the OSMesa library (`sudo apt install libosmesa6`; not tested here).
 - The camera works on any track; the hall is optional. The lidar sees the hall too (walls, curtains, objects).
-- The camera's own car is hidden in its image; other cars are drawn as boxes.
+- Cars are drawn with the real car's meshes (UNICORN_5 from sim-assets, the SRC_dw chassis decimated to ~41k triangles;
+  the camera, Mid-360 and NUC as plain stand-ins, see NOTICE; front wheels steer, all wheels spin) when `sim-lite fetch-car` has been run, else as boxes (`car_visual=False` forces boxes). Contacts and
+  the lidar always use the box. The camera's own car is hidden in its image.
+- Duct tracks are drawn as fabric tubes with dark hoops every 10 cm (sim-isaac's duct geometry); contacts and the lidar
+  use the capsule chain. `env.render_camera(0, "chase")` gives a view from 1 m behind the car.
 - One step with a 40 Hz scan, two cars with 25 Hz cameras and the hall: about 2 ms (GPU through EGL).
 
 ## Tracks

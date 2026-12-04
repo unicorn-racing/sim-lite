@@ -102,3 +102,44 @@ def test_hall_texture_in_the_image(tmp_path):
 def test_missing_hall_explains_how_to_make_it(tmp_path):
     with pytest.raises(FileNotFoundError, match="convert_hall.py"):
         Hall.load("hall_v2", path=str(tmp_path / "nothing"))
+
+
+def tiny_car(tmp_path):
+    """A car with a red box body and four small wheels."""
+    d = tmp_path / "car_t"
+    (d / "meshes").mkdir(parents=True)
+    box = ("v 0 -0.1 0.02\nv 0.4 -0.1 0.02\nv 0.4 0.1 0.02\nv 0 0.1 0.02\nv 0 -0.1 0.15\nv 0.4 -0.1 0.15\nv 0.4 0.1 0.15\nv 0 0.1 0.15\n"
+           "f 1 3 2\nf 1 4 3\nf 5 6 7\nf 5 7 8\nf 1 2 6\nf 1 6 5\nf 2 3 7\nf 2 7 6\nf 3 4 8\nf 3 8 7\nf 4 1 5\nf 4 5 8\n")
+    (d / "meshes" / "body.obj").write_text(box)
+    (d / "meshes" / "wheel.obj").write_text(box.replace("0.4", "0.05").replace("0.1 ", "0.02 "))
+    parts = [{"part": "body", "file": "meshes/body.obj", "material": "red", "centre": [0, 0, 0], "triangles": 12}]
+    for w, (x, y) in {"fl_wheel": (0.33, 0.13), "fr_wheel": (0.33, -0.13), "rl_wheel": (0, 0.13), "rr_wheel": (0, -0.13)}.items():
+        parts.append({"part": w, "file": "meshes/wheel.obj", "material": "red", "centre": [x, y, 0.0525], "triangles": 12})
+    (d / "car.json").write_text(json.dumps({"name": "t", "wheel_radius": 0.0525, "materials": {"red": {"rgba": [1, 0, 0, 1]}},
+                                            "parts": parts}))
+    return str(d)
+
+
+def test_car_visual_wheels_follow_the_car(tmp_path):
+    from sim_lite.world import CarVisual
+    env = RaceEnv(OPEN, lidar=None, car_visual=CarVisual.load(path=tiny_car(tmp_path)), command_map="calibrated")
+    obs, *_ = env.reset(poses=[[0.0, 0.0, 0.0]])
+    for _ in range(100):
+        obs, *_ = env.step([[0.2, 1.0]])
+    q = env.data.qpos
+    assert q[env._steer_q[0][0]] == pytest.approx(obs["steering_angle"][0]) and obs["steering_angle"][0] > 0.1
+    assert q[env._spin_q[0][2]] > 5.0                                  # about 1 m / 0.0525 m of rolling
+
+
+@needs_gl
+def test_car_meshes_drawn_for_others_not_for_self(tmp_path):
+    from sim_lite.world import CarVisual
+    env = RaceEnv(OPEN, num_agents=2, lidar=None, camera="front", car_visual=CarVisual.load(path=tiny_car(tmp_path)))
+    obs, *_ = env.reset(poses=[[0.0, 0.0, 0.0], [2.0, 0.0, 0.0]])
+    img = obs["images"][0].astype(int)
+    red = (img[..., 0] > 150) & (img[..., 1] < 80) & (img[..., 2] < 80)
+    assert red[:, 280:360].any()                                      # the other car, ahead
+    assert not red[400:, :].any()                                     # not its own body under the camera
+    assert not blue_mask(obs["images"][0]).any()                      # no boxes drawn when meshes are there
+    chase = env.render_camera(0, "chase", 320, 240)
+    assert chase.shape == (240, 320, 3)

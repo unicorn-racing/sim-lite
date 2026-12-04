@@ -40,7 +40,8 @@ def test_builtin_tracks(name):
     t = builtin(name)
     assert t.centerline is not None and len(t.centerline) > 50
     m = mujoco.MjModel.from_xml_string(build_mjcf(t, 2))
-    assert m.ngeom == 1 + len(t.boxes) + len(t.capsules) + 2
+    tubes = 2 * len(t.duct_runs or [])                       # a tube and its hoops per duct run (looks only)
+    assert m.ngeom == 1 + len(t.boxes) + len(t.capsules) + 2 + tubes
 
 
 def test_centerline_is_clear_of_walls():
@@ -58,3 +59,24 @@ def test_duct_track_lane_width():
     assert (x, y, yaw) == pytest.approx((4.5, 0.0, math.pi / 2))
     d = np.abs(t.capsules[:, 0] - x)[np.abs(t.capsules[:, 1] - y) < 0.5]
     assert np.sort(d)[:2] == pytest.approx([1.1, 1.1], abs=1e-6)
+
+
+def test_duct_tube_faces_outwards_and_bulges_a_little():
+    from sim_lite.world.duct_visual import hoops, tube
+    pts = np.array([[0.0, 0.0], [5.0, 0.0], [5.0, 5.0], [0.0, 5.0]])
+    v, f, uv = tube(pts, True, 0.4)
+    tri = v[f]
+    n = np.cross(tri[:, 1] - tri[:, 0], tri[:, 2] - tri[:, 0])
+    c = tri.mean(axis=1)
+    # on the straight y = 0 (x in 1..4), the outward direction is away from the axis (y, z - 0.2)
+    sel = (c[:, 0] > 1) & (c[:, 0] < 4) & (np.abs(c[:, 1]) < 0.3)
+    out = np.stack([np.zeros(sel.sum()), c[sel, 1], c[sel, 2] - 0.2], -1)
+    assert np.all(np.sum(n[sel] * out, axis=1) > 0)
+    r = np.hypot(v[:, 1], v[:, 2] - 0.2)[(v[:, 0] > 1) & (v[:, 0] < 4) & (np.abs(v[:, 1]) < 0.3)]
+    assert r.min() == pytest.approx(0.2, abs=1e-6) and r.max() == pytest.approx(0.208, abs=1e-3)
+    assert uv.shape == (len(v), 2)
+    hv, hf = hoops(pts, True, 0.4)
+    assert hf.max() < len(hv)
+    ht = hv[hf]; hn = np.cross(ht[:, 1] - ht[:, 0], ht[:, 2] - ht[:, 0]); hc = ht.mean(axis=1)
+    hs = (hc[:, 0] > 1) & (hc[:, 0] < 4) & (np.abs(hc[:, 1]) < 0.3)
+    assert np.all(hn[hs, 1] * hc[hs, 1] + hn[hs, 2] * (hc[hs, 2] - 0.2) > 0)

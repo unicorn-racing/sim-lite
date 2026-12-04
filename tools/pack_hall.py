@@ -1,4 +1,4 @@
-"""Pack a converted hall (tools/convert_hall.py output) into a release archive and print its sha256.
+"""Pack a converted hall or car (tools/convert_hall.py / convert_car.py output) into a release archive, print its sha256.
 
     python tools/pack_hall.py [--hall hall_v2] [--src DIR] [--version 1] [--out dist]
 
@@ -21,8 +21,8 @@ from sim_lite.world.hall import assets_root  # noqa: E402
 
 def pack(src_root: str, hall: str, version: str, out: str) -> tuple[str, str]:
     src = os.path.join(src_root, hall)
-    if not os.path.isfile(os.path.join(src, "hall.json")):
-        raise FileNotFoundError(f"{src}/hall.json: run tools/convert_hall.py first")
+    if not any(os.path.isfile(os.path.join(src, m)) for m in ("hall.json", "car.json")):
+        raise FileNotFoundError(f"{src}: no hall.json or car.json; run tools/convert_hall.py or convert_car.py first")
     os.makedirs(out, exist_ok=True)
     path = os.path.join(out, f"sim-lite-{hall}-{version}.tar.gz")
     entries = []
@@ -51,7 +51,7 @@ def pack(src_root: str, hall: str, version: str, out: str) -> tuple[str, str]:
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("--hall", default="hall_v2")
+    ap.add_argument("--hall", default="hall_v2", help="folder name: hall_v2, car_unicorn_5, ...")
     ap.add_argument("--src", default=assets_root())
     ap.add_argument("--version", default="1")
     ap.add_argument("--out", default="dist")

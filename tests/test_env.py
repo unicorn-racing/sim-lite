@@ -5,7 +5,9 @@ import numpy as np
 import pytest
 
 from sim_lite import RaceEnv
-from sim_lite.world import Track
+from sim_lite.world import CAR_LENGTH, CAR_REAR_OVERHANG, Track
+
+FRONT = CAR_LENGTH - CAR_REAR_OVERHANG                     # car front ahead of base_link
 
 F110_KEYS = {"ego_idx", "scans", "poses_x", "poses_y", "poses_theta", "linear_vels_x", "linear_vels_y", "ang_vels_z",
              "collisions", "lap_times", "lap_counts"}
@@ -49,14 +51,14 @@ def test_wall_contact_stops_the_car():
     while not done and n < 1000:
         obs, _, done, _ = env.step([[0.0, 3.0]]); n += 1
     assert done and obs["collisions"][0] == 1
-    front = obs["poses_x"][0] + (0.58 - 0.12)
+    front = obs["poses_x"][0] + FRONT
     assert 4.9 < front < 4.97                                # at the wall face (4.95), not through it
     for _ in range(50):                                      # pushing on does not go further
         obs, *_ = env.step([[0.0, 3.0]])
-    assert obs["poses_x"][0] + 0.46 < 4.97
+    assert obs["poses_x"][0] + FRONT < 4.97
     for _ in range(150):                                     # it can back out
         obs, *_ = env.step([[0.0, -1.0]])
-    assert obs["poses_x"][0] + 0.46 < 4.6
+    assert obs["poses_x"][0] + FRONT < 4.6
 
 
 def test_car_hits_car():
