@@ -1,0 +1,14 @@
+sim-lite
+Copyright (c) 2026 UNICORN Racing (HMCLab, UNIST). MIT License (see LICENSE).
+
+Files taken from other UNICORN Racing repositories (MIT):
+
+- sim_lite/vehicle/single_track.py
+    from sim-isaac, unicorn_sim/sim/single_track_model.py, commit c2caa53
+    https://github.com/unicorn-racing/sim-isaac
+    The physics is unchanged (tests/test_equivalence.py); the docstring and the default params file differ.
+- sim_lite/vehicle/params/vehicle_params_v2.yaml
+    from sim-isaac, unicorn_sim/params/vehicle_params_v2.yaml, commit c2caa53, unchanged
+    (sha256 143a47792031aed40e39098c7f954011c96d7f93c6afa7b34d9fd63096c4a084).
+    The parameters were identified on the real car with the sysid tools in sim2real
+    (https://github.com/unicorn-racing/sim2real).
