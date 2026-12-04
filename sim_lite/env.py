@@ -28,6 +28,7 @@
 from __future__ import annotations
 
 import math
+import weakref
 
 import mujoco
 import numpy as np
@@ -193,6 +194,8 @@ class RaceEnv:
         if self._renderer is None:
             try:
                 self._renderer = mujoco.Renderer(self.model, self.camera.height, self.camera.width)
+                # close the GL context before interpreter shutdown (MuJoCo < 3.5 prints EGL errors otherwise)
+                self._close_renderer = weakref.finalize(self, self._renderer.close)
             except Exception as e:                       # no OpenGL context
                 raise RuntimeError("cannot render: on Linux without a display set MUJOCO_GL=egl (or osmesa) "
                                    f"before importing sim_lite ({e})") from e
@@ -247,7 +250,7 @@ class RaceEnv:
 
     def close(self) -> None:
         if self._renderer is not None:
-            self._renderer.close()
+            self._close_renderer()
             self._renderer = None
 
 
