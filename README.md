@@ -18,7 +18,7 @@
 <!-- ur-header:end -->
 
 **In development.** A light version of [sim-isaac](https://github.com/unicorn-racing/sim-isaac): the same car model
-and sensors on any computer (CPU, Linux and macOS), with the interface of f1tenth_gym.
+and sensors on any computer (CPU, Linux and macOS), with the interface of f1tenth_gym. Plain Python: no ROS.
 
 <p align="center"><img src="docs/oval_lap.gif" width="300" alt="one lap of the duct oval at 3.5 m/s, scan in red"></p>
 
@@ -29,7 +29,6 @@ and sensors on any computer (CPU, Linux and macOS), with the interface of f1tent
 | 2D lidar (Hokuyo, GL-5), chassis IMU (with the real IMU's noise), wheel speed | done |
 | `RaceEnv` (`reset` / `step`, f1tenth_gym style), wall and car contacts, laps | done |
 | Camera (MuJoCo render) and the lab hall (from sim-assets) | done |
-| ROS 2 bridge (optional) | later |
 
 ## Install
 
@@ -101,7 +100,7 @@ obs["images"][0]                                             # (480, 640, 3) uin
 
 ## Tracks
 
-- `Track.from_map_yaml(path)`: a ROS map_server map (the stack's and f1tenth_gym's format); occupied cells become wall
+- `Track.from_map_yaml(path)`: an occupancy-grid map in the map_server file format (yaml + image, as f1tenth_gym uses; no ROS needed); occupied cells become wall
   boxes 0.3 m high.
 - `Track.from_duct_layout(path)`: a duct track (`track.json`: duct axes, centre line), ducts as capsules (0.4 m).
 - `Track.from_polylines(walls, thickness)`.

@@ -7,7 +7,7 @@ A :class:`Track` holds two kinds of wall pieces, both standing on the floor:
 
 Loaders:
 
-* :meth:`Track.from_map_yaml` - a ROS map_server map (``<name>.yaml`` + image), as used by the racing stack and f1tenth_gym.
+* :meth:`Track.from_map_yaml` - an occupancy-grid map in the map_server file format (``<name>.yaml`` + image), as f1tenth_gym uses; no ROS needed.
   Occupied cells (``(255 - value) / 255 > occupied_thresh``, unknown = free) become boxes; runs of cells are merged into
   rectangles, so the walls cover exactly the occupied cells.
 * :meth:`Track.from_duct_layout` - a duct ``track.json`` (``runs`` = duct axes, optional ``centerline``), as in sim-isaac.
