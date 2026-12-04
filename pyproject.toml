@@ -4,21 +4,22 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "sim-lite"
-version = "0.0.1"
+version = "0.0.2"
 license = {text = "MIT"}
 description = "The UNICORN 1:10 race car on any computer: CPU, no NVIDIA, the car model identified on the real car"
 readme = "README.md"
 requires-python = ">=3.10"
-dependencies = ["numpy>=1.24", "pyyaml"]
+dependencies = ["numpy>=1.24", "pyyaml", "mujoco>=3.3", "pillow", "scipy"]
 
 [project.optional-dependencies]
 test = ["pytest"]
+viz = ["matplotlib"]
 
 [tool.setuptools.packages.find]
 include = ["sim_lite*"]
 
 [tool.setuptools.package-data]
-sim_lite = ["vehicle/params/*.yaml"]
+sim_lite = ["vehicle/params/*.yaml", "data/tracks/*/*"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

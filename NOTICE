@@ -1,0 +1,26 @@
+sim-lite
+Copyright (c) 2026 UNICORN Racing (HMCLab, UNIST). MIT License (see LICENSE).
+
+Files taken from other UNICORN Racing repositories (MIT):
+
+- sim_lite/vehicle/single_track.py
+    from sim-isaac, unicorn_sim/sim/single_track_model.py, commit 572782c (unchanged at c2caa53)
+    https://github.com/unicorn-racing/sim-isaac
+    The physics is unchanged (tests/test_equivalence.py); the docstring and the default params file differ.
+- sim_lite/vehicle/params/vehicle_params_v2.yaml
+    from sim-isaac, unicorn_sim/params/vehicle_params_v2.yaml, commit 572782c (unchanged at c2caa53)
+    (sha256 143a47792031aed40e39098c7f954011c96d7f93c6afa7b34d9fd63096c4a084).
+    The parameters were identified on the real car with the sysid tools in sim2real
+    (https://github.com/unicorn-racing/sim2real).
+- sim_lite/sensors/imu_noise.py
+    from sim-isaac, unicorn_sim/sim/imu_noise.py, commit 572782c (unchanged at c2caa53); only the module docstring
+    differs. The noise values were measured on the real car's IMU.
+- sim_lite/data/tracks/hall_oval_v1/hall_oval_v1.track.json
+    from sim-isaac, unicorn_sim/worlds/duct/layouts/hall_oval_v1.track.json, commit c2caa53, unchanged.
+- sim_lite/data/tracks/f/f.png, f.yaml
+    from ur-racestack (https://github.com/unicorn-racing/ur-racestack), stack/stack_master/maps/f/, unchanged.
+- sim_lite/data/tracks/f/f_centerline.csv
+    the centre line (x, y, widths) of ur-racestack stack/stack_master/maps/f/global_waypoints.json
+    (centerline_waypoints), rounded to 0.1 mm.
+- Hokuyo settings (sim_lite/sensors/lidar.py) follow sim-isaac docs/STACK_CONTRACT.md; GL-5 settings follow the
+  car's soslab_gl5_driver (unicorn-racing/SOSLAB_SDK).
