@@ -50,7 +50,7 @@ def tube(points, closed: bool, diameter: float = 0.4, spacing: float = 0.05, n_a
     a, b, c, d = i * m + j, i * m + j + 1, (i + 1) * m + j + 1, (i + 1) * m + j
     f = np.concatenate([np.stack([a, b, c], -1).reshape(-1, 3), np.stack([a, c, d], -1).reshape(-1, 3)])
     uv = np.stack(np.meshgrid(s / uv_tile, ang * r0 / uv_tile, indexing="ij")[::-1], -1).reshape(-1, 2)
-    return v, f, uv
+    return v, _outwards(v, f, st, r0), uv
 
 
 def hoops(points, closed: bool, diameter: float = 0.4, period: float = 0.1, width: float = 0.006, proud: float = 0.004,
@@ -69,7 +69,18 @@ def hoops(points, closed: bool, diameter: float = 0.4, period: float = 0.1, widt
         a, b = base + j, base + (j + 1) % n_around
         c, d = b + n_around, a + n_around
         fs.append(np.concatenate([np.stack([a, b, c], -1), np.stack([a, c, d], -1)]))
-    return np.concatenate(vs), np.concatenate(fs)
+    v = np.concatenate(vs)
+    return v, _outwards(v, np.concatenate(fs), st, 0.5 * diameter)
+
+
+def _outwards(v, f, st, zc):
+    """Wind the triangles so they face away from the duct axis (which way depends on the run's direction)."""
+    t = v[f[:200]]
+    n = np.cross(t[:, 1] - t[:, 0], t[:, 2] - t[:, 0])
+    c = t.mean(axis=1)
+    k = np.argmin(np.hypot(st[:, 0][None, :] - c[:, 0:1], st[:, 1][None, :] - c[:, 1:2]), axis=1)
+    out = c - np.column_stack([st[k, 0], st[k, 1], np.full(len(c), zc)])
+    return f if np.sum(np.einsum("ij,ij->i", n, out)) > 0 else f[:, ::-1].copy()
 
 
 def _arr(a, fmt):

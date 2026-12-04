@@ -1,6 +1,6 @@
 """Convert the car from sim-assets (USD) into the meshes sim-lite draws (OBJ, decimated) with its wheels as parts.
 
-    pip install usd-core fast-simplification
+    pip install -e ".[tools]"      # usd-core, fast-simplification
     python tools/convert_car.py <sim-assets checkout> [--car UNICORN_5] [--triangles 40000] [--out DIR]
 
 Writes ``DIR/car_<car>/`` (default DIR: ``$SIM_LITE_ASSETS`` or ``~/.local/share/sim-lite``):

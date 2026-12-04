@@ -40,3 +40,6 @@ Files taken from other UNICORN Racing repositories (MIT):
   Livox Mid-360 and ASUS NUC 14 Pro: their CAD in sim-assets has no confirmed permission to redistribute (sim-assets
   NOTICE.md), so the release does not contain it (convert_car.py --third-party keeps it, for local use only).
   Frame constants from sim-isaac unicorn_sim/vehicles/UNICORN_5.py.
+- sim_lite/viewer/static/vendor/three.module.min.js, OrbitControls.js, OBJLoader.js
+    three.js r170 (https://github.com/mrdoob/three.js, npm package three@0.170.0), MIT License, Copyright 2010-2024
+    three.js authors; unchanged. The license is in sim_lite/viewer/static/vendor/LICENSE.three.
