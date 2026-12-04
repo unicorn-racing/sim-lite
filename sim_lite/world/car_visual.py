@@ -25,7 +25,7 @@ class CarVisual:
         f = os.path.join(d, "car.json")
         if not os.path.isfile(f):
             raise FileNotFoundError(f"no car files at {d}. Download them once: sim-lite fetch-car  (or make them from "
-                                    "sim-assets: pip install usd-core fast-simplification && python tools/convert_car.py <sim-assets folder>)")
+                                    "sim-assets: pip install -e '.[tools]' && python tools/convert_car.py <sim-assets folder>)")
         with open(f) as fh:
             return cls(name=name, path=os.path.abspath(d), meta=json.load(fh))
 

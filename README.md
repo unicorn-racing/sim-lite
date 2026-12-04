@@ -107,7 +107,8 @@ sim-lite fetch-car                                           # once: the car's m
                                                              # both sha256-checked, into ~/.local/share/sim-lite (or $SIM_LITE_ASSETS)
 ```
 
-To make the hall yourself from sim-assets instead: `pip install usd-core && python tools/convert_hall.py <sim-assets folder>`
+To make the hall and the car yourself from sim-assets instead: `pip install -e ".[tools]"` (usd-core, fast-simplification),
+then `python tools/convert_hall.py <sim-assets folder>` and `python tools/convert_car.py <sim-assets folder>`
 (`tools/pack_hall.py` packs it into the release archive, reproducibly).
 
 ```python
