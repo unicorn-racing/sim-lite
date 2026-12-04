@@ -19,7 +19,8 @@ class CameraSpec:
     horizontal_aperture_mm: float = 20.955
     near: float = 0.01                 # m (sim-isaac 0.05 clips the floor at the bottom of the 115 deg view)
     far: float = 100.0
-    mount: tuple[float, float, float] = (0.316, 0.0, 0.051)      # (x, y, z) from base_link [m], looking forward
+    mount: tuple[float, float, float] = (0.066, 0.0, 0.24)       # (x, y, z) from base_link [m]
+    pitch_deg: float = 10.0                                       # looking forward, tilted down by this angle
 
     @property
     def hfov(self) -> float:
@@ -39,7 +40,10 @@ class CameraSpec:
 
 
 FRONT = CameraSpec("front")
-"""The car's front camera as sim-isaac's UNICORN_5 sets it: 640 x 480, 25 Hz, focal length 5 mm on a 20.955 mm horizontal
-aperture (about 129 deg horizontal, 115 deg vertical field of view), at (0.316, 0, 0.051) from base_link."""
+"""The car's front camera: 640 x 480, 25 Hz, focal length 5 mm on a 20.955 mm horizontal aperture (about 129 deg
+horizontal, 115 deg vertical field of view; sim-isaac UNICORN_5's lens). **Mount: provisional** - the real camera is
+moving onto the front face of the detection box, looking forward and down so the car's own front and front wheels are in
+the image. Until it is measured on the car, sim-lite uses the place racing-isaac-sim chose in Isaac (2026-11-29):
+(0.066, 0, 0.24) m from base_link (on the box face, 2.6 cm below its top), 10 deg down. Replace with the measured mount."""
 
 CAMERAS = {"front": FRONT}

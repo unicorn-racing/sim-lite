@@ -38,13 +38,15 @@ def scene_of(env) -> dict:
     """Everything static the browser needs, in the track frame (x, y on the floor, z up, metres)."""
     from ..world.car_visual import WHEELS
     from ..world.duct_visual import CLOTH_RGB, HOOP_RGB, hoops, tube
-    from ..world.mjcf import BASE_LINK_HEIGHT, CAR_HEIGHT, CAR_LENGTH, CAR_REAR_OVERHANG, CAR_WIDTH
+    from ..world.mjcf import (BASE_LINK_HEIGHT, CAR_HEIGHT, CAR_LENGTH, CAR_REAR_OVERHANG, CAR_WIDTH, DETECTION_BOX_CENTRE,
+                              DETECTION_BOX_SIZE)
 
     t = env.track
     sc = {"name": t.name, "num_cars": env.num_agents, "bounds": list(t.bounds(1.0)), "wall_height": t.wall_height,
           "boxes": _r(t.boxes), "centerline": _r(t.centerline) if t.centerline is not None else None, "ducts": [],
           "duct": {"cloth": CLOTH_RGB, "hoop": HOOP_RGB, "texture": "/data/textures/duct_weave.png"},
-          "car_box": {"length": CAR_LENGTH, "width": CAR_WIDTH, "height": CAR_HEIGHT, "rear": CAR_REAR_OVERHANG},
+          "car_box": {"length": CAR_LENGTH, "width": CAR_WIDTH, "height": CAR_HEIGHT, "rear": CAR_REAR_OVERHANG,
+                      "detection_box": {"centre": list(DETECTION_BOX_CENTRE), "size": list(DETECTION_BOX_SIZE)}},
           "base_link_height": BASE_LINK_HEIGHT, "hall": None, "car": None, "lidar": None}
     for pts, closed in t.duct_runs or []:
         v, f, uv = tube(pts, closed, t.duct_diameter)
@@ -60,7 +62,8 @@ def scene_of(env) -> dict:
     if env.car_visual is not None:
         c = env.car_visual
         name = os.path.basename(c.path)
-        sc["car"] = {"materials": c.meta["materials"], "wheels": list(WHEELS),
+        mats = {k: dict(m, texture=f"/assets/{name}/{m['texture']}" if m.get("texture") else None) for k, m in c.meta["materials"].items()}
+        sc["car"] = {"materials": mats, "wheels": list(WHEELS),
                      "parts": [{"part": p["part"], "url": f"/assets/{name}/{p['file']}", "material": p["material"], "centre": p["centre"]}
                                for p in c.meta["parts"]]}
     if env.lidar is not None:

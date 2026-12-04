@@ -23,6 +23,13 @@ behind to 0.437 m ahead of the rear axle."""
 BASE_LINK_HEIGHT = 0.0525
 """base_link (rear-axle centre, the car's reference) is at wheel-centre height: sensor mounts are measured from it."""
 
+DETECTION_BOX_SIZE = (0.130, 0.1265, 0.205)
+DETECTION_BOX_CENTRE = (0.0, 0.0, BASE_LINK_HEIGHT + 0.066 + 0.1025)
+"""The RoboRacer detection box (sim-assets car/devices/detection_box, 130 x 126.5 x 205 mm) standing over the rear axle,
+0.066-0.266 m above base_link (0.119-0.319 m above the floor; racing-isaac-sim 2026-11-29). It is part of the car for
+contacts and for other cars' lidars: RoboRacer asks every car to fill at least 12 x 12 cm in every horizontal slice
+10-30 cm above the floor."""
+
 
 def _f(v: float) -> str:
     return f"{float(v):.10g}"
@@ -90,12 +97,17 @@ def build_mjcf(track: Track, num_cars: int = 1, hall=None, camera=None, car_visu
         lines += [f'    <body name="car{k}" pos="0 0 0">',
                   '      <freejoint/>',
                   f'      <geom name="car{k}" type="box" pos="{_f(off)} 0 {_f(0.5 * CAR_HEIGHT)}" '
-                  f'size="{_f(half_l)} {_f(0.5 * CAR_WIDTH)} {_f(0.5 * CAR_HEIGHT)}" material="car" group="1" contype="2" conaffinity="3" mass="1"/>']
+                  f'size="{_f(half_l)} {_f(0.5 * CAR_WIDTH)} {_f(0.5 * CAR_HEIGHT)}" material="car" group="1" contype="2" conaffinity="3" mass="1"/>',
+                  f'      <geom name="car{k}_detection_box" type="box" pos="{_f(DETECTION_BOX_CENTRE[0])} {_f(DETECTION_BOX_CENTRE[1])} {_f(DETECTION_BOX_CENTRE[2])}" '
+                  f'size="{_f(0.5 * DETECTION_BOX_SIZE[0])} {_f(0.5 * DETECTION_BOX_SIZE[1])} {_f(0.5 * DETECTION_BOX_SIZE[2])}" material="car" group="1" '
+                  'contype="2" conaffinity="3" mass="0.1"/>']
         if car_visual is not None:
             lines += car_visual.mjcf_car(k)
         if camera is not None:
             mx, my, mz = camera.mount
-            lines.append(f'      <camera name="car{k}_cam" pos="{_f(mx)} {_f(my)} {_f(BASE_LINK_HEIGHT + mz)}" xyaxes="0 -1 0 0 0 1" fovy="{_f(math.degrees(camera.vfov))}"/>')
+            cp = math.radians(camera.pitch_deg)               # pitched down: the image's up axis leans forward
+            lines.append(f'      <camera name="car{k}_cam" pos="{_f(mx)} {_f(my)} {_f(BASE_LINK_HEIGHT + mz)}" '
+                         f'xyaxes="0 -1 0 {_f(math.sin(cp))} 0 {_f(math.cos(cp))}" fovy="{_f(math.degrees(camera.vfov))}"/>')
         p = math.radians(16.0)                             # chase camera: 1.0 m behind, 0.45 m up, 16 deg down
         lines.append(f'      <camera name="car{k}_chase" pos="-1.0 0 0.45" xyaxes="0 -1 0 {_f(math.sin(p))} 0 {_f(math.cos(p))}" fovy="50"/>')
         lines.append('    </body>')

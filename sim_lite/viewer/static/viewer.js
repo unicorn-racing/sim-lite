@@ -142,7 +142,7 @@ for (let k = 0; k < sc.num_cars; k++) {
     const mats = {};
     for (const [key, m] of Object.entries(sc.car.materials)) {
       mats[key] = new THREE.MeshStandardMaterial({ color: new THREE.Color(m.rgba[0], m.rgba[1], m.rgba[2]),
-        metalness: m.metallic ?? 0, roughness: m.roughness ?? 0.5 });
+        map: m.texture ? texture(m.texture) : null, metalness: m.metallic ?? 0, roughness: m.roughness ?? 0.5 });
     }
     for (const p of sc.car.parts) {
       let parent = g;
@@ -167,7 +167,11 @@ for (let k = 0; k < sc.num_cars; k++) {
       new THREE.MeshStandardMaterial({ color: k === 0 ? egoColour : otherColour, roughness: 0.5 }));
     mesh.position.set(0.5 * b.length - b.rear, 0, 0.5 * b.height);
     mesh.castShadow = true;
-    g.add(mesh);
+    const db = b.detection_box;
+    const box = new THREE.Mesh(new THREE.BoxGeometry(...db.size), new THREE.MeshStandardMaterial({ color: 0xf2f2f2, roughness: 0.6 }));
+    box.position.set(...db.centre);
+    box.castShadow = true;
+    g.add(mesh, box);
   }
   cars.push({ g, wheels });
 }

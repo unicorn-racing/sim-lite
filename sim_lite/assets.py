@@ -31,10 +31,10 @@ HALLS = {
 }
 CARS = {
     "car_unicorn_5": {
-        "tag": "assets-car_unicorn_5-1",
-        "file": "sim-lite-car_unicorn_5-1.tar.gz",
-        "sha256": "196510a3d86926a2c607b2a02c1d63c44f60664971671ce0142204b055c4ec19",
-        "source": "sim-assets ef997c4 car/vehicles/UNICORN/UNICORN_5.usd, converted by tools/convert_car.py (about 41k triangles; camera, Mid-360 and NUC as plain stand-ins)",
+        "tag": "assets-car_unicorn_5-2",
+        "file": "sim-lite-car_unicorn_5-2.tar.gz",
+        "sha256": "daedb3997aaad7530eaa55063ccbbcd26fdf8a5094dd5dabb4800b1f33ea3250",
+        "source": "sim-assets c6ab69c (lite/detection-box) car/vehicles/UNICORN/UNICORN_5.usd + car/devices/detection_box, converted by tools/convert_car.py (about 50k triangles; camera, Mid-360 and NUC as plain stand-ins, the camera on the detection box)",
         "manifest": "car.json",
     },
 }

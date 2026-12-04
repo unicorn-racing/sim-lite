@@ -69,9 +69,11 @@ class RaceEnv:
         self.data = mujoco.MjData(self.model)
         self._body = np.array([self.model.body(f"car{k}").id for k in range(self.num_agents)])
         self._qadr = np.array([self.model.jnt_qposadr[self.model.body_jntadr[b]] for b in self._body])
-        self._geom_car = np.full(self.model.ngeom, -1)          # the collision box of each car
+        self._geom_car = np.full(self.model.ngeom, -1)          # each car's collision geoms (car box, detection box)
         for k, b in enumerate(self._body):
-            self._geom_car[self.model.body_geomadr[b]] = k
+            for g in range(self.model.body_geomadr[b], self.model.body_geomadr[b] + self.model.body_geomnum[b]):
+                if self.model.geom_contype[g]:
+                    self._geom_car[g] = k
         # every geom drawn for car k (box, meshes, wheels): hidden in car k's own camera image
         root = self.model.body_rootid
         self._car_geoms = [set(np.flatnonzero(root[self.model.geom_bodyid] == b).tolist()) for b in self._body]
@@ -239,12 +241,6 @@ class RaceEnv:
         mujoco.mj_comPos(self.model, self.data)          # camera poses (mj_kinematics alone leaves them at zero)
         mujoco.mj_camlight(self.model, self.data)
         self._renderer.update_scene(self.data, camera=f"car{car}_{'cam' if view == 'front' else 'chase'}", scene_option=self._scene_opt)
-        if view == "front":                              # the camera sits inside its own car: hide that car
-            own = self._car_geoms[car]
-            scn = self._renderer.scene
-            for i in range(scn.ngeom):
-                if scn.geoms[i].objtype == mujoco.mjtObj.mjOBJ_GEOM and scn.geoms[i].objid in own:
-                    scn.geoms[i].rgba[3] = 0.0
         return self._renderer.render()
 
     def _maybe_render(self) -> None:
