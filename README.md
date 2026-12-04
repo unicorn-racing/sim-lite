@@ -65,7 +65,7 @@ The car model and its parameter file are copied unchanged from sim-isaac (`unico
 `unicorn_sim/params/vehicle_params_v2.yaml`, commit `c2caa53`). `tools/make_reference.py` runs the sim-isaac model on the
 command sequences of `tests/reference_cases.py` and stores the result in `tests/data/reference_sim_isaac.npz`;
 `tests/test_equivalence.py` checks sim-lite against it (today the difference is exactly 0; a 1e-9 relative change in
-one tire coefficient already fails the test).
+one tire coefficient already fails the test). Sources and commits are listed in `NOTICE`.
 
 ## License
 
