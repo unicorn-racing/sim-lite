@@ -156,14 +156,32 @@ def detection_box(assets: str, dst: str, Usd, UsdGeom, UsdShade) -> list[dict]:
             m = UsdShade.MaterialBindingAPI(sub.GetPrim()).ComputeBoundMaterial()[0]
             for fi in sub.GetIndicesAttr().Get() or []:
                 face_mat[int(fi)] = m
-        groups, start = {}, 0
+        # Drawn as a closed white box of the same size (the USD is an open frame with shelves; the user asked for a
+        # closed box, 2026-12-04) with the USD's logo square kept where it is, just in front of its face.
+        lo, hi = wp.min(0), wp.max(0)
+        groups = {}
+        start = 0
         for fi, c in enumerate(counts):
-            g = groups.setdefault(str(face_mat[fi].GetPath()) if face_mat[fi] else "", {"v": [], "uv": [], "mat": face_mat[fi]})
-            for k in range(1, c - 1):                      # both windings: the USD's faces are not all wound outwards
-                for tri in ((start, start + k, start + k + 1), (start, start + k + 1, start + k)):
+            m = face_mat[fi]
+            ins = _shader_inputs(m, UsdShade)
+            if ins.get("diffuse_texture") is None:             # white faces: replaced by the closed box below
+                if "" not in groups:
+                    groups[""] = {"v": [], "uv": [], "mat": m}
+                start += c
+                continue
+            poly = wp[idx[start:start + c]]
+            n = np.cross(poly[1] - poly[0], poly[2] - poly[0]); n /= np.linalg.norm(n)
+            ax = int(np.argmax(np.abs(n)))
+            poly = poly.copy(); poly[:, ax] = (hi if n[ax] > 0 else lo)[ax] + 0.0005 * np.sign(n[ax])
+            g = groups.setdefault(str(m.GetPath()), {"v": [], "uv": [], "mat": m})
+            for k in range(1, c - 1):
+                for tri in ((0, k, k + 1), (0, k + 1, k)):       # both sides
                     for j in tri:
-                        g["v"].append(wp[idx[j]]); g["uv"].append(st[idx[j]] if per_vertex else st[j])
+                        g["v"].append(poly[j]); g["uv"].append(st[idx[start + j]] if per_vertex else st[start + j])
             start += c
+        bv, bf = _stand_in("box", lo, hi)
+        groups[""]["v"] = list(bv[bf.reshape(-1)])
+        groups[""]["uv"] = [(0.0, 0.0)] * (3 * len(bf))
         for gk, g in groups.items():
             ins = _shader_inputs(g["mat"], UsdShade)
             name = "detection_box_" + (_safe(g["mat"].GetPath().name).lower() if g["mat"] else "default")
@@ -247,6 +265,7 @@ def convert(assets: str, car: str, out: str, triangles: int = 40000, third_party
                 g["f"].append([len(g["v"]) + 0, len(g["v"]) + 1, len(g["v"]) + 2])
                 g["v"].extend(wp[list(t)])
             start += c
+    devices.pop("mid360", None)                            # not drawn at all (the user, 2026-12-04)
     for name, d in sorted(devices.items()):                # stand-ins in the main colour of each left-out mesh
         _, rgb, metal, rough = max(d["col"].values(), key=lambda t: t[0])
         key = "stand_in_" + name
@@ -312,8 +331,8 @@ def notice(meta: dict, devices: dict, third_party: bool) -> str:
              "  UNICORN Racing (HMCLab, UNIST), MIT License, as in sim-assets; welded, decimated, moved to the car frame."]
     if meta.get("detection_box"):
         lines += ["- meshes/body_detection_box_*.obj, textures/detection_box_*.png: the RoboRacer detection box of sim-assets",
-                  "  (car/devices/detection_box, made by UNICORN Racing, MIT) over the rear axle; the logo is the UNICORN Racing",
-                  "  team logo (scaled down)."]
+                  "  (car/devices/detection_box, made by UNICORN Racing, MIT) over the rear axle, drawn as a closed box of its size",
+                  "  with its logo square; the logo is the UNICORN Racing team logo (scaled down)."]
     if third_party:
         lines += ["- The camera, Livox Mid-360 and ASUS NUC 14 Pro meshes are the manufacturers' CAD, merged into body_*.obj.",
                   "  They are NOT MIT and have no confirmed permission to redistribute: SENSING Technology camera model (all rights",
@@ -321,7 +340,7 @@ def notice(meta: dict, devices: dict, third_party: bool) -> str:
                   "  This folder is for local use only; do not publish it."]
     else:
         lines += ["- meshes/body_stand_in_*.obj: plain shapes made by convert_car.py (MIT) where sim-assets has third-party CAD",
-                  "  that this folder does not contain:"]
+                  "  that this folder does not contain (the Livox Mid-360 is left out and not drawn):"]
         for name, d in sorted(devices.items()):
             where = " (drawn at the camera's new, provisional mount on the detection box)" if name == "camera" else ""
             lines.append(f"    {name}: a {d['shape']} with the outline and main colour of the {d['credit']}{where}.")

@@ -33,8 +33,8 @@ CARS = {
     "car_unicorn_5": {
         "tag": "assets-car_unicorn_5-2",
         "file": "sim-lite-car_unicorn_5-2.tar.gz",
-        "sha256": "daedb3997aaad7530eaa55063ccbbcd26fdf8a5094dd5dabb4800b1f33ea3250",
-        "source": "sim-assets c6ab69c (lite/detection-box) car/vehicles/UNICORN/UNICORN_5.usd + car/devices/detection_box, converted by tools/convert_car.py (about 50k triangles; camera, Mid-360 and NUC as plain stand-ins, the camera on the detection box)",
+        "sha256": "9a5d11626f572571a1c89337e5fe2a5d376373badcaebb47f07a331753183d62",
+        "source": "sim-assets c6ab69c (lite/detection-box) car/vehicles/UNICORN/UNICORN_5.usd + car/devices/detection_box, converted by tools/convert_car.py (about 41k triangles; closed detection box with the logo; camera and NUC as plain stand-ins, the camera on the box; no Mid-360)",
         "manifest": "car.json",
     },
 }

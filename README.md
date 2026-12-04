@@ -122,10 +122,10 @@ obs["images"][0]                                             # (480, 640, 3) uin
   CPU without a GPU but needs the OSMesa library (`sudo apt install libosmesa6`; not tested here).
 - The camera works on any track; the hall is optional. The lidar sees the hall too (walls, curtains, objects).
 - Cars are drawn with the real car's meshes (UNICORN_5 from sim-assets, the SRC_dw chassis decimated to ~41k triangles;
-  the camera, Mid-360 and NUC as plain stand-ins, see NOTICE; front wheels steer, all wheels spin) when `sim-lite fetch-car` has been run, else as boxes (`car_visual=False` forces boxes). Contacts and
+  the camera and NUC as plain stand-ins, no Mid-360, see NOTICE; front wheels steer, all wheels spin) when `sim-lite fetch-car` has been run, else as boxes (`car_visual=False` forces boxes). Contacts and
   the lidar always use the box. The camera's own car is hidden in its image.
 - Every car carries the RoboRacer **detection box** over its rear axle (130 x 126.5 x 205 mm, 0.12-0.32 m above the
-  floor; sim-assets `car/devices/detection_box`, team logo). It is part of the car for contacts and other cars' lidars:
+  floor; sim-assets `car/devices/detection_box`, drawn as a closed white box with the team logo on its front). It is part of the car for contacts and other cars' lidars:
   RoboRacer asks every car to fill at least 12 x 12 cm in every horizontal slice 10-30 cm above the floor.
 - Duct tracks are drawn as fabric tubes with dark hoops every 10 cm (sim-isaac's duct geometry); contacts and the lidar
   use the capsule chain. `env.render_camera(0, "chase")` gives a view from 1 m behind the car.
