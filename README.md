@@ -36,7 +36,6 @@ and sensors on any computer (CPU, Linux and macOS), with the interface of f1tent
 ```bash
 git clone https://github.com/unicorn-racing/sim-lite.git && cd sim-lite
 pip install -e ".[test,viz]"   # numpy, pyyaml, mujoco, pillow, scipy (+ pytest, matplotlib)
-# Linux without a display: export MUJOCO_GL=egl (GPU) or osmesa, for the camera
 pytest                         # about 10 s
 python examples/pure_pursuit.py --track hall_oval_v1 --speed 3.5 --gif lap.gif
 ```
@@ -80,9 +79,12 @@ about 0.75 ms on the duct oval and about 1.6 ms on map f (616 wall boxes).
 <p align="center"><img src="docs/camera_views.png" width="720" alt="front camera: in the lab hall behind another car on the duct oval (left), on map f (right)"></p>
 
 ```bash
-pip install usd-core                                         # once, only to convert
-python tools/convert_hall.py <sim-assets folder>             # -> ~/.local/share/sim-lite/hall_v2 (or $SIM_LITE_ASSETS)
+sim-lite fetch-hall                                          # once: 1.5 MB from the GitHub release, sha256 checked,
+                                                             # -> ~/.local/share/sim-lite/hall_v2 (or $SIM_LITE_ASSETS)
 ```
+
+To make the hall yourself from sim-assets instead: `pip install usd-core && python tools/convert_hall.py <sim-assets folder>`
+(`tools/pack_hall.py` packs it into the release archive, reproducibly).
 
 ```python
 env = RaceEnv("hall_oval_v1", camera="front", hall=True)    # the duct oval where it lies in the hall
@@ -90,6 +92,9 @@ obs, *_ = env.reset()
 obs["images"][0]                                             # (480, 640, 3) uint8
 ```
 
+- Rendering needs OpenGL. macOS and a Linux desktop work as they are. On Linux without a display set `MUJOCO_GL=egl`
+  before importing sim_lite: EGL works with NVIDIA and with Mesa drivers (AMD, Intel). `MUJOCO_GL=osmesa` renders on the
+  CPU without a GPU but needs the OSMesa library (`sudo apt install libosmesa6`; not tested here).
 - The camera works on any track; the hall is optional. The lidar sees the hall too (walls, curtains, objects).
 - The camera's own car is hidden in its image; other cars are drawn as boxes.
 - One step with a 40 Hz scan, two cars with 25 Hz cameras and the hall: about 2 ms (GPU through EGL).

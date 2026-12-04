@@ -1,6 +1,7 @@
 """A hall (the lab's room twin from sim-assets) around a track: meshes the camera renders and the lidar sees.
 
-The hall files are made once with ``tools/convert_hall.py`` from sim-assets (USD -> OBJ + PNG) and looked up in, in order:
+The hall files come from the sim-lite release (``sim-lite fetch-hall``, checked by sha256) or are made with
+``tools/convert_hall.py`` from sim-assets (USD -> OBJ + PNG, needs usd-core). They are looked up in, in order:
 the ``path`` given, ``$SIM_LITE_ASSETS/<name>``, ``~/.local/share/sim-lite/<name>``.
 
 A track says where it lies in the hall with ``Track.hall = {"name": "hall_v2", "transform": (x, y, yaw)}``: the pose of
@@ -33,8 +34,9 @@ class Hall:
         f = os.path.join(d, "hall.json")
         if not os.path.isfile(f):
             raise FileNotFoundError(
-                f"no hall files at {d}. Make them once from sim-assets: pip install usd-core && "
-                f"python tools/convert_hall.py <sim-assets folder> --hall {name}  (or set SIM_LITE_ASSETS)")
+                f"no hall files at {d}. Download them once: sim-lite fetch-hall {name}  (or make them from sim-assets: "
+                f"pip install usd-core && python tools/convert_hall.py <sim-assets folder> --hall {name}; "
+                "SIM_LITE_ASSETS sets the folder)")
         with open(f) as fh:
             meta = json.load(fh)
         return cls(name=name, path=os.path.abspath(d), meta=meta, transform=tuple(float(v) for v in transform))
