@@ -1,7 +1,7 @@
 """Single-track model of the UNICORN 1:10 car (SRX_R_1), identified on the real car. Pure numpy.
 
 Ported unchanged (same equations, same discretisation) from sim-isaac `unicorn_sim/sim/single_track_model.py`
-(commit 572782c). `tests/test_equivalence.py` checks that both give the same trajectories to 1e-9.
+(commit 572782c, unchanged at c2caa53). `tests/test_equivalence.py` checks that both give the same trajectories to 1e-9.
 
     from sim_lite.vehicle import SingleTrackModel
     car = SingleTrackModel(condition="normal")              # bundled params/vehicle_params_v2.yaml

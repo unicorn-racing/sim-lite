@@ -17,28 +17,69 @@
 </p>
 <!-- ur-header:end -->
 
-**In development.** A light version of [sim-isaac](https://github.com/unicorn-racing/sim-isaac):
+**In development.** A light version of [sim-isaac](https://github.com/unicorn-racing/sim-isaac): the same car model
+and sensors on any computer (CPU, Linux and macOS), with the interface of f1tenth_gym.
 
-- the car: the single-track model fitted to the real car (tires, steering servo and drive delays), pure numpy;
-- the world: the track and the lab hall in MuJoCo;
-- sensors: 2D lidar (Hokuyo, GL-5), IMU, wheel speed, camera;
-- a Python API (`reset` / `step`) and, later, the same ROS 2 topics as the car and sim-isaac.
+<p align="center"><img src="docs/oval_lap.gif" width="300" alt="one lap of the duct oval at 3.5 m/s, scan in red"></p>
 
 | Part | Status |
 |---|---|
 | Car model (`sim_lite.vehicle`) | done: same trajectories as sim-isaac to 1e-9 (`tests/test_equivalence.py`) |
-| World (track walls in MuJoCo) | next |
-| Sensors (2D lidar, IMU, wheel speed, camera) | next |
-| Python API (`reset` / `step`) | next |
+| Tracks: map_server maps, duct tracks, polylines -> MuJoCo walls (`sim_lite.world`) | done |
+| 2D lidar (Hokuyo, GL-5), chassis IMU (with the real IMU's noise), wheel speed | done |
+| `RaceEnv` (`reset` / `step`, f1tenth_gym style), wall and car contacts, laps | done |
+| Camera, the lab hall | next |
 | ROS 2 bridge (optional) | later |
 
 ## Install
 
 ```bash
 git clone https://github.com/unicorn-racing/sim-lite.git && cd sim-lite
-pip install -e ".[test]"      # numpy and pyyaml only; Linux and macOS
-pytest                        # about 2 s
+pip install -e ".[test,viz]"   # numpy, pyyaml, mujoco, pillow, scipy (+ pytest, matplotlib)
+pytest                         # about 10 s
+python examples/pure_pursuit.py --track hall_oval_v1 --speed 3.5 --gif lap.gif
 ```
+
+## Drive
+
+```python
+import numpy as np
+from sim_lite import RaceEnv
+
+env = RaceEnv("f", num_agents=1, timestep=0.01, tires="normal", lidar="hokuyo")   # or "hall_oval_v1", a Track
+obs, step_reward, done, info = env.reset()                                       # or reset(poses=[[x, y, theta]])
+while not done:
+    obs, step_reward, done, info = env.step(np.array([[0.1, 2.0]]))              # [steering angle rad, speed m/s]
+```
+
+- `obs` has f1tenth_gym's keys (`scans`, `poses_x`, `poses_y`, `poses_theta`, `linear_vels_x`, `linear_vels_y`,
+  `ang_vels_z`, `collisions`, `lap_times`, `lap_counts`, `ego_idx`) plus `time`, `scan_time`, `imu_gyro`, `imu_accel`,
+  `wheel_speed`, `erpm`, `steering_angle`. Poses are those of `base_link` (rear-axle centre), as on the car.
+- Actions are Ackermann commands. `command_map="vesc_yaml"` (default) converts them like the real car's low-level stack,
+  which is a little off (the car pulls about 2.5 deg right); `command_map="calibrated"` makes the steady-state wheel angle
+  and speed equal to the command.
+- Synchronous: the world only moves inside `step`. The car steps every `physics_dt` (10 ms, the step it was identified
+  with; 5 ms also works); `timestep` is a multiple of it.
+- Cars see each other in their scans and can hit walls and each other. A step that pushes a car further into something is
+  undone and the car stops (it can back out); `collisions` stays 1 and `done` follows the ego car.
+
+| Sensor | Settings |
+|---|---|
+| `lidar="hokuyo"` | 1081 beams, 270 deg, 40 Hz, 3 mm noise, no return = 65.533, range 0.01-60 m (the car's urg_node) |
+| `lidar="gl5"` | SOSLAB GL-5: 1500 beams, 270 deg, 40 Hz, range 0.05-25 m (noise not measured yet: 0) |
+| IMU | gyro and specific force at the IMU mount; `imu_noise="cv7"` adds the real IMU's white noise, bias and vibration |
+| wheel speed | `wheel_speed` [m/s], `erpm` (motor), `steering_angle` (wheel angle) |
+
+A scan is cast from one pose (no motion during the sweep yet). Speed on one CPU core: one step with a 40 Hz Hokuyo scan
+about 0.75 ms on the duct oval and about 1.6 ms on map f (616 wall boxes).
+
+## Tracks
+
+- `Track.from_map_yaml(path)`: a ROS map_server map (the stack's and f1tenth_gym's format); occupied cells become wall
+  boxes 0.3 m high.
+- `Track.from_duct_layout(path)`: a duct track (`track.json`: duct axes, centre line), ducts as capsules (0.4 m).
+- `Track.from_polylines(walls, thickness)`.
+- Built in: `"f"` (the stack's map f, with its centre line) and `"hall_oval_v1"` (the 9 x 13 m duct oval).
 
 ## The car
 
@@ -52,20 +93,18 @@ for k in range(400):
 print(s["x"], s["y"], s["yaw"], s["vx"], s["vy"], s["r"])
 ```
 
-- Inputs are the two commands the real car's VESC gets (motor ERPM, servo position); `from_ackermann` converts an
-  Ackermann command with the car's `vesc.yaml` gains.
-- Inside: single-track body with Pacejka tires per axle (combined slip, load transfer), the steering servo
-  (about 55 ms delay and 10 ms lag) and the VESC speed controller and drivetrain.
-- Parameters: `sim_lite/vehicle/params/vehicle_params_v2.yaml`, identified on the real car (SRX_R_1) from 40 runs on
-  three tire sets (peak friction about 1.3, 0.6 and 0.4). Use `dt` = 10 ms or a multiple; that is the step it was fitted with.
+- Single-track body with Pacejka tires per axle (combined slip, load transfer), the steering servo (about 55 ms delay
+  and 10 ms lag) and the VESC speed controller and drivetrain, identified on the real car (SRX_R_1) from 40 runs on three
+  tire sets (peak friction about 1.3, 0.6 and 0.4). Parameters: `sim_lite/vehicle/params/vehicle_params_v2.yaml`.
 
 ## Where it comes from
 
-The car model and its parameter file are copied unchanged from sim-isaac (`unicorn_sim/sim/single_track_model.py`,
-`unicorn_sim/params/vehicle_params_v2.yaml`, commit `c2caa53`). `tools/make_reference.py` runs the sim-isaac model on the
-command sequences of `tests/reference_cases.py` and stores the result in `tests/data/reference_sim_isaac.npz`;
-`tests/test_equivalence.py` checks sim-lite against it (today the difference is exactly 0; a 1e-9 relative change in
-one tire coefficient already fails the test). Sources and commits are listed in `NOTICE`.
+The car model, its parameters and the IMU noise model are copied unchanged from sim-isaac (commit `572782c`, unchanged at
+`c2caa53`); the tracks come from sim-isaac and ur-racestack. Sources and commits are listed in `NOTICE`.
+`tools/make_reference.py` runs the sim-isaac car model on the command sequences of `tests/reference_cases.py` and stores
+the result in `tests/data/reference_sim_isaac.npz`; `tests/test_equivalence.py` checks sim-lite against it (the difference
+is exactly 0; a 1e-9 relative change in one tire coefficient already fails the test). The other tests compute their
+expected values (room geometry, centripetal acceleration) instead of storing reference data.
 
 ## License
 
