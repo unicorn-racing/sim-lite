@@ -7,7 +7,13 @@ Writes ``DIR/car_<car>/`` (default DIR: ``$SIM_LITE_ASSETS`` or ``~/.local/share
 
 * ``meshes/body_<material>.obj``: the chassis and everything on it, merged per material;
 * ``meshes/<fl|fr|rl|rr>_wheel.obj``: each wheel, relative to its centre (so sim-lite can steer and spin it);
-* ``car.json``: parts, wheel centres, materials (colour), outline, and where it came from.
+* ``car.json``: parts, wheel centres, materials (colour), outline, and where it came from;
+* ``NOTICE``: what is in the folder and under which terms.
+
+Third-party CAD: the camera (SENSING SG2), Livox Mid-360 and ASUS NUC 14 Pro meshes of sim-assets have no confirmed
+permission to redistribute (sim-assets NOTICE.md). By default they are left out and replaced by plain stand-ins made
+here (a box for the NUC and the camera, a cylinder for the Mid-360) with their outline and main colour; ``--third-party``
+keeps the original meshes, for local use only.
 
 Frame: sim-lite's car frame, x forward, y left, z up, origin on the floor under the rear-axle centre (``base_link`` is
 ``WHEEL_RADIUS`` above it). The USD's base_link is moved with sim-isaac's UNICORN_5 constants below. Meshes are welded
@@ -28,6 +34,35 @@ import numpy as np
 # sim-isaac unicorn_sim/vehicles/UNICORN_5.py (c2caa53)
 REAR_AXLE_X, AXLE_Z, WHEEL_RADIUS = -0.166, -0.036, 0.0525
 WHEELS = ("fl_wheel", "fr_wheel", "rl_wheel", "rr_wheel")
+DEVICES = {  # path part -> (name, stand-in shape, credit and terms from sim-assets NOTICE.md)
+    "/base_link/NUC14PRO_slim/": ("nuc", "box", "ASUS NUC 14 Pro (slim): NUC 14 Pro model (c) ASUSTeK; ASUS public chassis STEP, no redistribution permission stated"),
+    "/base_link/lidar/": ("mid360", "cylinder", "Livox Mid-360: Livox Mid-360 3D model (c) Livox; Livox website terms, no redistribution permission"),
+    "/base_link/cam/": ("camera", "box", "SENSING SG2-AR0233C-5200-G2A-H100F1A camera: camera model (c) SENSING Technology; all rights reserved"),
+}
+
+
+def _device(path: str):
+    for key, val in DEVICES.items():
+        if key in path:
+            return val
+    return None
+
+
+def _stand_in(shape: str, lo, hi, n: int = 24):
+    """A box or an upright cylinder filling the outline (lo, hi): vertices, triangles (outwards)."""
+    (x0, y0, z0), (x1, y1, z1) = lo, hi
+    if shape == "box":
+        v = np.array([[x0, y0, z0], [x1, y0, z0], [x1, y1, z0], [x0, y1, z0], [x0, y0, z1], [x1, y0, z1], [x1, y1, z1], [x0, y1, z1]])
+        f = np.array([[0, 2, 1], [0, 3, 2], [4, 5, 6], [4, 6, 7], [0, 1, 5], [0, 5, 4], [1, 2, 6], [1, 6, 5], [2, 3, 7], [2, 7, 6], [3, 0, 4], [3, 4, 7]])
+        return v, f
+    cx, cy, r = 0.5 * (x0 + x1), 0.5 * (y0 + y1), 0.25 * ((x1 - x0) + (y1 - y0))
+    a = np.linspace(0, 2 * np.pi, n, endpoint=False)
+    ring = np.stack([cx + r * np.cos(a), cy + r * np.sin(a)], -1)
+    v = np.vstack([np.column_stack([ring, np.full(n, z0)]), np.column_stack([ring, np.full(n, z1)]), [[cx, cy, z0], [cx, cy, z1]]])
+    j, k = np.arange(n), (np.arange(n) + 1) % n
+    side = np.concatenate([np.stack([j, k, k + n], -1), np.stack([j, k + n, j + n], -1)])
+    caps = np.concatenate([np.stack([np.full(n, 2 * n), k, j], -1), np.stack([np.full(n, 2 * n + 1), j + n, k + n], -1)])
+    return v, np.concatenate([side, caps])
 
 
 def default_out() -> str:
@@ -85,7 +120,7 @@ def _write_obj(path, v, f):
         fh.write("".join(f"f {a + 1} {b + 1} {c + 1}\n" for a, b, c in f))
 
 
-def convert(assets: str, car: str, out: str, triangles: int = 40000) -> str:
+def convert(assets: str, car: str, out: str, triangles: int = 40000, third_party: bool = False) -> str:
     from pxr import Usd, UsdGeom, UsdShade
 
     usd = os.path.join(assets, "car", "vehicles", "UNICORN", f"{car}.usd")
@@ -93,6 +128,7 @@ def convert(assets: str, car: str, out: str, triangles: int = 40000) -> str:
     mpu = UsdGeom.GetStageMetersPerUnit(stage)
     cache = UsdGeom.XformCache(Usd.TimeCode.Default())
     groups: dict[tuple[str, str], dict] = {}
+    devices: dict[str, dict] = {}                         # left-out third-party meshes: outline and colour area
     for prim in Usd.PrimRange(stage.GetPseudoRoot(), Usd.TraverseInstanceProxies(Usd.PrimDefaultPredicate)):
         if not prim.IsA(UsdGeom.Mesh):
             continue
@@ -119,6 +155,7 @@ def convert(assets: str, car: str, out: str, triangles: int = 40000) -> str:
         flip = mesh.GetOrientationAttr().Get() == UsdGeom.Tokens.leftHanded
         link = str(prim.GetPath()).split("/")[2]
         part = link if link in WHEELS else "body"
+        dev = None if third_party else _device(str(prim.GetPath()))
         cache_m = {}
         start = 0
         for fi, c in enumerate(counts):
@@ -127,12 +164,25 @@ def convert(assets: str, car: str, out: str, triangles: int = 40000) -> str:
             if mk not in cache_m:
                 cache_m[mk] = material_of(m, UsdShade)
             key, rgb, metal, rough = cache_m[mk]
+            if dev is not None:                            # remember its outline and colours, keep no geometry
+                d = devices.setdefault(dev[0], {"shape": dev[1], "credit": dev[2], "lo": np.full(3, np.inf), "hi": np.full(3, -np.inf), "col": {}})
+                fv = wp[[idx[start + q] for q in range(c)]]
+                d["lo"] = np.minimum(d["lo"], fv.min(0)); d["hi"] = np.maximum(d["hi"], fv.max(0))
+                d["col"][key] = (d["col"].get(key, (0, rgb, metal, rough))[0] + c, rgb, metal, rough)
+                start += c
+                continue
             g = groups.setdefault((part, key), {"v": [], "f": [], "rgb": rgb, "metal": metal, "rough": rough})
             for k in range(1, c - 1):
                 t = (idx[start], idx[start + k + 1], idx[start + k]) if flip else (idx[start], idx[start + k], idx[start + k + 1])
                 g["f"].append([len(g["v"]) + 0, len(g["v"]) + 1, len(g["v"]) + 2])
                 g["v"].extend(wp[list(t)])
             start += c
+    for name, d in sorted(devices.items()):                # stand-ins in the main colour of each left-out mesh
+        _, rgb, metal, rough = max(d["col"].values(), key=lambda t: t[0])
+        key = "stand_in_" + name
+        v, f = _stand_in(d["shape"], d["lo"], d["hi"])
+        groups[("body", key)] = {"v": list(v[f.reshape(-1)]), "f": [[3 * i, 3 * i + 1, 3 * i + 2] for i in range(len(f))],
+                                 "rgb": rgb, "metal": metal, "rough": rough}
     total = sum(len(g["f"]) for g in groups.values())
     dst = os.path.join(out, f"car_{car.lower()}")
     if os.path.isdir(dst):
@@ -163,11 +213,36 @@ def convert(assets: str, car: str, out: str, triangles: int = 40000) -> str:
         allv.append(v + np.array(centre))
     allv = np.concatenate(allv)
     meta["outline"] = {"min": allv.min(0).round(4).tolist(), "max": allv.max(0).round(4).tolist()}
+    meta["third_party_meshes"] = bool(third_party)
     with open(os.path.join(dst, "car.json"), "w") as fh:
         json.dump(meta, fh, indent=1)
+    with open(os.path.join(dst, "NOTICE"), "w") as fh:
+        fh.write(notice(meta, devices, third_party))
     print(f"{car}: {total} triangles -> {sum(p['triangles'] for p in meta['parts'])} in {len(meta['parts'])} parts -> {dst}")
     print("outline", meta["outline"])
     return dst
+
+
+def notice(meta: dict, devices: dict, third_party: bool) -> str:
+    src = meta["source"]
+    lines = [f"car_{meta['name'].lower()}: the {meta['name']} car of sim-assets, converted by sim-lite tools/convert_car.py",
+             f"Source: unicorn-racing/sim-assets {src['commit']}, {src['file']} (sha256 {src['sha256']}).",
+             "", "What is here:",
+             "- meshes/body_*.obj, meshes/*_wheel_*.obj: the chassis SRC_dw (body, arms, shocks, knuckles, wheels), made by",
+             "  UNICORN Racing (HMCLab, UNIST), MIT License, as in sim-assets; welded, decimated, moved to the car frame."]
+    if third_party:
+        lines += ["- The camera, Livox Mid-360 and ASUS NUC 14 Pro meshes are the manufacturers' CAD, merged into body_*.obj.",
+                  "  They are NOT MIT and have no confirmed permission to redistribute: SENSING Technology camera model (all rights",
+                  "  reserved), Livox Mid-360 3D model (Livox website terms), ASUS NUC 14 Pro model (no permission stated).",
+                  "  This folder is for local use only; do not publish it."]
+    else:
+        lines += ["- meshes/body_stand_in_*.obj: plain shapes made by convert_car.py (MIT) where sim-assets has third-party CAD",
+                  "  that this folder does not contain:"]
+        for name, d in sorted(devices.items()):
+            lines.append(f"    {name}: a {d['shape']} with the outline and main colour of the {d['credit']}.")
+    lines += ["", "Terms of every sim-assets file and where it came from: sim-assets NOTICE.md and PROVENANCE.md",
+              "(https://github.com/unicorn-racing/sim-assets).", ""]
+    return "\n".join(lines)
 
 
 def main():
@@ -176,8 +251,9 @@ def main():
     ap.add_argument("--car", default="UNICORN_5")
     ap.add_argument("--triangles", type=int, default=40000)
     ap.add_argument("--out", default=default_out())
+    ap.add_argument("--third-party", action="store_true", help="keep the camera / Mid-360 / NUC CAD meshes (local use only)")
     a = ap.parse_args()
-    convert(a.assets, a.car, a.out, a.triangles)
+    convert(a.assets, a.car, a.out, a.triangles, a.third_party)
 
 
 if __name__ == "__main__":
