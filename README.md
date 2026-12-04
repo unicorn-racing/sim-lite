@@ -78,7 +78,7 @@ about 0.75 ms on the duct oval and about 1.6 ms on map f (616 wall boxes).
 <p align="center"><img src="docs/camera_views.png" width="720" alt="front camera: in the lab hall behind another car on the duct oval (left), on map f (right)"></p>
 
 ```bash
-sim-lite fetch-hall                                          # once: 1.5 MB from the GitHub release, sha256 checked,
+sim-lite fetch-hall                                          # once: about 2 MB from the GitHub release, sha256 checked,
                                                              # -> ~/.local/share/sim-lite/hall_v2 (or $SIM_LITE_ASSETS)
 ```
 

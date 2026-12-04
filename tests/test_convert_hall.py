@@ -45,5 +45,19 @@ def test_convert_small_scene(tmp_path):
     assert meta["materials"]["materials_floor"]["texture"] == "textures/floor.png"
     lines = open(os.path.join(out, "meshes", "materials_floor.obj")).read().split("\n")
     v = np.array([[float(t) for t in ln.split()[1:]] for ln in lines if ln.startswith("v ")])
-    assert v.shape == (6, 3)                                                        # one quad -> two triangles
+    assert v.shape == (6, 3)                                                        # one quad -> two triangles (single-sided)
     assert v.min(axis=0) == pytest.approx([1, 2, 0]) and v.max(axis=0) == pytest.approx([3, 3, 0])   # translated
+
+
+def test_double_sided_gets_both_windings(tmp_path):
+    from pxr import Usd, UsdGeom
+    make_stage(str(tmp_path / "assets"))
+    st = Usd.Stage.Open(str(tmp_path / "assets" / "hall_x" / "hall_x_flat.usda"))
+    UsdGeom.Mesh(st.GetPrimAtPath("/root/visual/floor/mesh")).CreateDoubleSidedAttr(True)
+    st.GetRootLayer().Save()
+    out = convert(str(tmp_path / "assets"), "hall_x", str(tmp_path / "out"))
+    lines = open(os.path.join(out, "meshes", "materials_floor.obj")).read().split("\n")
+    v = np.array([[float(t) for t in ln.split()[1:]] for ln in lines if ln.startswith("v ")]).reshape(-1, 3, 3)
+    assert len(v) == 4                                                              # two triangles, each in both windings
+    n = np.cross(v[:, 1] - v[:, 0], v[:, 2] - v[:, 0])[:, 2]
+    assert (n > 0).sum() == 2 and (n < 0).sum() == 2

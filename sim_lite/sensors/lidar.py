@@ -1,7 +1,9 @@
 """2D lidar by ray casting in MuJoCo (``mj_multiRay``), with the settings of the real car's two lidars.
 
 A scan is cast from one pose (the car's pose at the scan time); the motion during the sweep is not modelled yet.
-Beams are ordered counter-clockwise from ``-fov/2`` (right) to ``+fov/2`` (left), x forward, as in ``sensor_msgs/LaserScan``.
+A scan is an array of ``beams`` ranges [m]: beam i points at angle ``angle_min + i * angle_increment`` in the laser frame
+(x forward, y left), with ``angle_min = -fov/2`` (right) and ``angle_increment = fov / (beams - 1)``, so the last beam is at
+``+fov/2`` (left).
 """
 from __future__ import annotations
 

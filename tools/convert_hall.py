@@ -10,7 +10,8 @@ Writes ``DIR/<hall>/`` (default DIR: ``$SIM_LITE_ASSETS`` or ``~/.local/share/si
 * ``textures/<file>.png``: the albedo (diffuseColor) textures, copied;
 * ``hall.json``: materials (texture or colour) and meshes, and where they came from.
 
-Collision proxies (``/root/collision``) are skipped. Normal and roughness maps are not used by MuJoCo.
+Collision proxies (``/root/collision``) are skipped. Normal and roughness maps are not used by MuJoCo. Double-sided meshes
+get every triangle in both windings (MuJoCo culls back faces); left-handed meshes are flipped.
 """
 from __future__ import annotations
 
@@ -100,11 +101,17 @@ def convert(assets: str, hall: str, out: str) -> str:
         mat = UsdShade.MaterialBindingAPI(prim).ComputeBoundMaterial()[0]
         key = _safe(str(mat.GetPath()).replace("/root/", "")) if mat else "default"
         g = groups.setdefault(key, {"v": [], "vt": [], "mat": mat})
+        # MuJoCo draws only the front face of a triangle; USD's doubleSided meshes (all of hall_v2) are seen from both
+        # sides in Isaac, so they get each triangle twice, once per winding. leftHanded meshes are wound the other way.
+        flip = mesh.GetOrientationAttr().Get() == UsdGeom.Tokens.leftHanded
+        windings = [False, True] if mesh.GetDoubleSidedAttr().Get() else [flip]
         start = 0
         for c in counts:                                       # fan triangulation, corners not shared
             for k in range(1, c - 1):
-                for j in (start, start + k, start + k + 1):
-                    g["v"].append(wp[idx[j]]); g["vt"].append(uv[j])
+                tri = (start, start + k, start + k + 1)
+                for rev in windings:
+                    for j in (tri[::-1] if rev else tri):
+                        g["v"].append(wp[idx[j]]); g["vt"].append(uv[j])
             start += c
         n_mesh += 1
     commit = subprocess.run(["git", "-C", assets, "rev-parse", "--short", "HEAD"], capture_output=True, text=True).stdout.strip()
