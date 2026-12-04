@@ -39,6 +39,8 @@ class Track:
     """(K, 2) closed centre line of the lane, if known."""
     start_pose: tuple[float, float, float] = (0.0, 0.0, 0.0)
     """Default start (x, y, yaw) of the car's rear-axle centre."""
+    hall: dict | None = None
+    """Where the track lies in a hall: ``{"name": "hall_v2", "transform": (x, y, yaw)}`` (track frame in the hall frame)."""
 
     # ------------------------------------------------------------------ loaders
     @classmethod
@@ -127,7 +129,13 @@ def builtin(name: str) -> Track:
         t.start_pose = pose_on_polyline(t.centerline, 0.0)
         return t
     if name == "hall_oval_v1":
-        return Track.from_duct_layout(os.path.join(DATA_DIR, "hall_oval_v1", "hall_oval_v1.track.json"))
+        import yaml
+        t = Track.from_duct_layout(os.path.join(DATA_DIR, "hall_oval_v1", "hall_oval_v1.track.json"))
+        with open(os.path.join(DATA_DIR, "hall_oval_v1", "hall_oval_v1.yaml")) as f:
+            place = yaml.safe_load(f)
+        tr = place["transform"]
+        t.hall = {"name": place["hall"], "transform": (tr["x"], tr["y"], math.radians(tr["yaw_deg"]))}
+        return t
     raise ValueError(f"unknown track {name!r}: use 'f' or 'hall_oval_v1'")
 
 
