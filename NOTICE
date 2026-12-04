@@ -36,8 +36,8 @@ Files taken from other UNICORN Racing repositories (MIT):
     shading made by tools/make_duct_texture.py from sim-isaac unicorn_sim/worlds/duct/textures/weave_normal.png.
 - The car's meshes are not in this repository: tools/convert_car.py makes them from sim-assets
   car/vehicles/UNICORN/UNICORN_5.usd, released as sim-lite-car_unicorn_5-1.tar.gz with its own NOTICE inside. It holds
-  the chassis SRC_dw (made by UNICORN Racing, MIT) and plain stand-ins made by convert_car.py for the camera (SENSING),
-  Livox Mid-360 and ASUS NUC 14 Pro: their CAD in sim-assets has no confirmed permission to redistribute (sim-assets
+  the chassis SRC_dw (made by UNICORN Racing, MIT), the detection box (MIT, team logo) and plain stand-ins made by
+  convert_car.py for the camera (SENSING) and ASUS NUC 14 Pro (the Livox Mid-360 is not drawn): their CAD in sim-assets has no confirmed permission to redistribute (sim-assets
   NOTICE.md), so the release does not contain it (convert_car.py --third-party keeps it, for local use only).
   Frame constants from sim-isaac unicorn_sim/vehicles/UNICORN_5.py.
 - sim_lite/viewer/static/vendor/three.module.min.js, OrbitControls.js, OBJLoader.js
