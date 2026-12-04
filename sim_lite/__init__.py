@@ -1,5 +1,5 @@
 """sim-lite: the UNICORN 1:10 race car on any computer (CPU, no NVIDIA)."""
-__version__ = "0.0.3"
+__version__ = "0.0.4"
 
 from .env import RaceEnv  # noqa: E402
 
