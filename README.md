@@ -82,7 +82,7 @@ about 0.75 ms on the duct oval and about 1.6 ms on map f (616 wall boxes).
 
 ```bash
 sim-lite fetch-hall                                          # once: the hall, about 2 MB from the GitHub release
-sim-lite fetch-car                                           # once: the car's meshes, 0.4 MB
+sim-lite fetch-car                                           # once: the car's meshes, 0.3 MB
                                                              # both sha256-checked, into ~/.local/share/sim-lite (or $SIM_LITE_ASSETS)
 ```
 
@@ -99,8 +99,8 @@ obs["images"][0]                                             # (480, 640, 3) uin
   before importing sim_lite: EGL works with NVIDIA and with Mesa drivers (AMD, Intel). `MUJOCO_GL=osmesa` renders on the
   CPU without a GPU but needs the OSMesa library (`sudo apt install libosmesa6`; not tested here).
 - The camera works on any track; the hall is optional. The lidar sees the hall too (walls, curtains, objects).
-- Cars are drawn with the real car's meshes (UNICORN_5 from sim-assets, decimated to ~54k triangles; front wheels steer,
-  all wheels spin) when `sim-lite fetch-car` has been run, else as boxes (`car_visual=False` forces boxes). Contacts and
+- Cars are drawn with the real car's meshes (UNICORN_5 from sim-assets, the SRC_dw chassis decimated to ~41k triangles;
+  the camera, Mid-360 and NUC as plain stand-ins, see NOTICE; front wheels steer, all wheels spin) when `sim-lite fetch-car` has been run, else as boxes (`car_visual=False` forces boxes). Contacts and
   the lidar always use the box. The camera's own car is hidden in its image.
 - Duct tracks are drawn as fabric tubes with dark hoops every 10 cm (sim-isaac's duct geometry); contacts and the lidar
   use the capsule chain. `env.render_camera(0, "chase")` gives a view from 1 m behind the car.
