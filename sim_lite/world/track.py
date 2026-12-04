@@ -39,6 +39,9 @@ class Track:
     """(K, 2) closed centre line of the lane, if known."""
     start_pose: tuple[float, float, float] = (0.0, 0.0, 0.0)
     """Default start (x, y, yaw) of the car's rear-axle centre."""
+    duct_runs: list | None = None
+    """Duct axes ``[(points (K, 2), closed), ...]`` and :attr:`duct_diameter`, for drawing the ducts (duct tracks only)."""
+    duct_diameter: float = 0.4
     hall: dict | None = None
     """Where the track lies in a hall: ``{"name": "hall_v2", "transform": (x, y, yaw)}`` (track frame in the hall frame)."""
 
@@ -75,8 +78,9 @@ class Track:
         with open(track_json) as f:
             d = json.load(f)
         radius = 0.5 * float(d.get("duct", {}).get("diameter", 0.4))
-        caps = []
+        caps, runs = [], []
         for run in d["runs"]:
+            runs.append((np.asarray(run["points"], dtype=np.float64), bool(run.get("closed"))))
             pts = np.asarray(run["points"], dtype=np.float64)
             if run.get("closed") and np.linalg.norm(pts[0] - pts[-1]) > 1e-9:
                 pts = np.vstack([pts, pts[:1]])
@@ -84,7 +88,7 @@ class Track:
             for a, b in zip(pts[:-1], pts[1:]):
                 caps.append((a[0], a[1], b[0], b[1], radius))
         name = os.path.basename(track_json).split(".")[0]
-        t = cls(name=name, capsules=np.asarray(caps, dtype=np.float64).reshape(-1, 5))
+        t = cls(name=name, capsules=np.asarray(caps, dtype=np.float64).reshape(-1, 5), duct_runs=runs, duct_diameter=2 * radius)
         if d.get("centerline"):
             t.centerline = np.asarray(d["centerline"], dtype=np.float64)
             t.start_pose = pose_on_polyline(t.centerline, start_s)

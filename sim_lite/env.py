@@ -35,7 +35,7 @@ import numpy as np
 
 from .sensors import CAMERAS, LIDARS, CameraSpec, Imu, Lidar, LidarSpec
 from .vehicle import SingleTrackModel
-from .world import Hall, Track, build_mjcf, builtin
+from .world import CarVisual, Hall, Track, build_mjcf, builtin
 
 
 class RaceEnv:
@@ -43,7 +43,8 @@ class RaceEnv:
                  lidar: str | LidarSpec | None = "hokuyo", imu_noise: str | None = None, scan_noise: bool = True,
                  laps_to_finish: int = 2, start_radius: float = 1.0, ego_idx: int = 0, seed: int | None = None,
                  params=None, physics_dt: float = 0.01, command_map: str = "vesc_yaml",
-                 camera: str | CameraSpec | None = None, hall: bool | str | Hall = False):
+                 camera: str | CameraSpec | None = None, hall: bool | str | Hall = False,
+                 car_visual: bool | str | CarVisual = "auto"):
         self.track = builtin(track) if isinstance(track, str) else track
         self.num_agents, self.ego_idx = int(num_agents), int(ego_idx)
         self.physics_dt = float(physics_dt)
@@ -58,7 +59,9 @@ class RaceEnv:
         self.command_map = command_map
         self.hall = self._load_hall(hall)
         self.camera = CAMERAS[camera] if isinstance(camera, str) else camera
-        self.model = mujoco.MjModel.from_xml_string(build_mjcf(self.track, self.num_agents, hall=self.hall, camera=self.camera))
+        self.car_visual = self._load_car_visual(car_visual)
+        self.model = mujoco.MjModel.from_xml_string(build_mjcf(self.track, self.num_agents, hall=self.hall, camera=self.camera,
+                                                                car_visual=self.car_visual))
         if self.camera is not None:                     # clipping planes are fractions of the model extent
             self.model.vis.map.znear = self.camera.near / self.model.stat.extent
             self.model.vis.map.zfar = self.camera.far / self.model.stat.extent
@@ -66,9 +69,18 @@ class RaceEnv:
         self.data = mujoco.MjData(self.model)
         self._body = np.array([self.model.body(f"car{k}").id for k in range(self.num_agents)])
         self._qadr = np.array([self.model.jnt_qposadr[self.model.body_jntadr[b]] for b in self._body])
-        self._geom_car = np.full(self.model.ngeom, -1)
+        self._geom_car = np.full(self.model.ngeom, -1)          # the collision box of each car
         for k, b in enumerate(self._body):
             self._geom_car[self.model.body_geomadr[b]] = k
+        # every geom drawn for car k (box, meshes, wheels): hidden in car k's own camera image
+        root = self.model.body_rootid
+        self._car_geoms = [set(np.flatnonzero(root[self.model.geom_bodyid] == b).tolist()) for b in self._body]
+        jn = lambda n: self.model.jnt_qposadr[self.model.joint(n).id]
+        self._steer_q = [[jn(f"car{k}_{w}_steer") for w in ("fl_wheel", "fr_wheel")] for k in range(self.num_agents)] \
+            if self.car_visual is not None else None
+        self._spin_q = [[jn(f"car{k}_{w}_spin") for w in ("fl_wheel", "fr_wheel", "rl_wheel", "rr_wheel")] for k in range(self.num_agents)] \
+            if self.car_visual is not None else None
+        self._spin = np.zeros(self.num_agents)
         spec = LIDARS[lidar] if isinstance(lidar, str) else lidar
         self.lidar = Lidar(spec, self.rng) if spec is not None else None
         self.scan_noise = scan_noise
@@ -117,6 +129,7 @@ class RaceEnv:
             before = {k: self.state[k].copy() for k in ("x", "y", "yaw")}
             self.state = self.car.step(self.state, cmd, self.physics_dt)
             self.time += self.physics_dt
+            self._spin += self.state["vw"] * self.physics_dt / 0.0525
             self._place()
             depth = self._contacts()
             # contact deeper than before (or new): undo the step for that car and stop it
@@ -153,6 +166,11 @@ class RaceEnv:
         x, y, yaw = self.base_pose()
         for k, adr in enumerate(self._qadr):
             self.data.qpos[adr:adr + 7] = (x[k], y[k], 0.0, math.cos(0.5 * yaw[k]), 0.0, 0.0, math.sin(0.5 * yaw[k]))
+        if self._steer_q is not None:
+            delta = self.state["delta"]
+            for k in range(self.num_agents):
+                self.data.qpos[self._steer_q[k]] = delta[k]
+                self.data.qpos[self._spin_q[k]] = self._spin[k]
         mujoco.mj_kinematics(self.model, self.data)
 
     def _contacts(self) -> np.ndarray:
@@ -178,6 +196,15 @@ class RaceEnv:
         while self._next_scan <= self.time + 1e-9:
             self._next_scan += period
 
+    def _load_car_visual(self, car_visual):
+        if car_visual is False or car_visual is None:
+            return None
+        if isinstance(car_visual, CarVisual):
+            return car_visual
+        if car_visual == "auto":
+            return CarVisual.find()
+        return CarVisual.load(path=car_visual if isinstance(car_visual, str) else None)
+
     def _load_hall(self, hall):
         if hall is False or hall is None:
             return None
@@ -187,13 +214,18 @@ class RaceEnv:
         path = hall if isinstance(hall, str) else None
         return Hall.load(info["name"], path=path, transform=info["transform"])
 
-    def render_camera(self, car: int = 0) -> np.ndarray:
-        """RGB image (height, width, 3) of car ``car``'s camera at the current state."""
-        if self.camera is None:
+    def render_camera(self, car: int = 0, view: str = "front", width: int | None = None, height: int | None = None) -> np.ndarray:
+        """RGB image (height, width, 3) of car ``car``'s camera (``view="front"``, the sensor) or of a camera following it
+        (``"chase"``, 1 m behind, for looking at a run) at the current state."""
+        if view == "front" and self.camera is None:
             raise RuntimeError("no camera: RaceEnv(..., camera='front')")
-        if self._renderer is None:
+        w = width or (self.camera.width if self.camera is not None else 640)
+        h = height or (self.camera.height if self.camera is not None else 480)
+        if self._renderer is None or (self._renderer.width, self._renderer.height) != (w, h):
+            if self._renderer is not None:
+                self._close_renderer()
             try:
-                self._renderer = mujoco.Renderer(self.model, self.camera.height, self.camera.width)
+                self._renderer = mujoco.Renderer(self.model, h, w)
                 # close the GL context before interpreter shutdown (MuJoCo < 3.5 prints EGL errors otherwise)
                 self._close_renderer = weakref.finalize(self, self._renderer.close)
             except Exception as e:                       # no OpenGL context
@@ -201,14 +233,18 @@ class RaceEnv:
                                    f"before importing sim_lite ({e})") from e
             self._scene_opt = mujoco.MjvOption()
             self._scene_opt.geomgroup[3] = 1                # the floor (rays skip it, the camera shows it)
+            if self.car_visual is not None:                 # draw the car meshes instead of the boxes
+                self._scene_opt.geomgroup[1] = 0
+            self._scene_opt.geomgroup[4] = 1                # duct tubes, car meshes
         mujoco.mj_comPos(self.model, self.data)          # camera poses (mj_kinematics alone leaves them at zero)
         mujoco.mj_camlight(self.model, self.data)
-        self._renderer.update_scene(self.data, camera=f"car{car}_cam", scene_option=self._scene_opt)
-        own = self.model.body_geomadr[self._body[car]]   # the camera sits inside its own car's box: hide that box
-        scn = self._renderer.scene
-        for i in range(scn.ngeom):
-            if scn.geoms[i].objtype == mujoco.mjtObj.mjOBJ_GEOM and scn.geoms[i].objid == own:
-                scn.geoms[i].rgba[3] = 0.0
+        self._renderer.update_scene(self.data, camera=f"car{car}_{'cam' if view == 'front' else 'chase'}", scene_option=self._scene_opt)
+        if view == "front":                              # the camera sits inside its own car: hide that car
+            own = self._car_geoms[car]
+            scn = self._renderer.scene
+            for i in range(scn.ngeom):
+                if scn.geoms[i].objtype == mujoco.mjtObj.mjOBJ_GEOM and scn.geoms[i].objid in own:
+                    scn.geoms[i].rgba[3] = 0.0
         return self._renderer.render()
 
     def _maybe_render(self) -> None:

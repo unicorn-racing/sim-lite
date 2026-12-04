@@ -90,3 +90,13 @@ def test_gl5_sees_10_m_hokuyo_farther():
         else:
             assert r[mid] == spec.no_return                                          # 11.95 m: beyond 10 m
     assert GL5.range_max == 10.0
+
+
+def test_laser_height_is_base_link_plus_mount():
+    from sim_lite.world import BASE_LINK_HEIGHT
+    h = BASE_LINK_HEIGHT + HOKUYO.mount[2]                      # 0.1795 m above the floor
+    for wall_h, seen in ((h - 0.01, False), (h + 0.01, True)):
+        t = Track.from_polylines([[(3.0, -1.0), (3.0, 1.0)]], thickness=0.1, wall_height=wall_h, name="low wall")
+        env = RaceEnv(t, scan_noise=False)
+        obs, *_ = env.reset(poses=[[0.0, 0.0, 0.0]])
+        assert (obs["scans"][0][HOKUYO.beams // 2] < 3.0) == seen

@@ -13,6 +13,8 @@ from dataclasses import dataclass, replace
 import mujoco
 import numpy as np
 
+from ..world.mjcf import BASE_LINK_HEIGHT
+
 
 @dataclass(frozen=True)
 class LidarSpec:
@@ -24,7 +26,7 @@ class LidarSpec:
     range_max: float                # m, the longest range measured (the ray length); farther walls are a no return
     noise_std: float = 0.0          # m, Gaussian range noise
     no_return: float = math.inf     # value of a beam that hits nothing
-    mount: tuple[float, float, float] = (0.270, 0.0, 0.127)   # (x, y, z) from base_link (rear-axle centre) [m]
+    mount: tuple[float, float, float] = (0.270, 0.0, 0.127)   # (x, y, z) from base_link (rear-axle centre, 0.0525 m up) [m]
 
     @property
     def angle_min(self) -> float:
@@ -55,7 +57,7 @@ use ``GL5.with_(range_max=25.0)``. Range noise and the no-return value are not m
 
 LIDARS = {"hokuyo": HOKUYO, "gl5": GL5}
 
-RAY_GROUPS = np.array([1, 1, 1, 0, 0, 0], dtype=np.uint8)      # walls, cars and the hall; not the floor
+RAY_GROUPS = np.array([1, 1, 1, 0, 0, 1], dtype=np.uint8)      # walls, car boxes, hall, duct capsules; not floor, not looks
 
 
 def _multi_ray(model, data, pnt, vec, exclude_body, geomid, dist, nray, cutoff):
@@ -84,7 +86,7 @@ class Lidar:
         sp = self.spec
         c, s = math.cos(yaw), math.sin(yaw)
         mx, my, mz = sp.mount
-        pnt = np.array([x + c * mx - s * my, y + s * mx + c * my, mz])
+        pnt = np.array([x + c * mx - s * my, y + s * mx + c * my, BASE_LINK_HEIGHT + mz])
         a = yaw + self._angles
         self._vec[:, 0] = np.cos(a)
         self._vec[:, 1] = np.sin(a)

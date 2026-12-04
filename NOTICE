@@ -29,3 +29,11 @@ Files taken from other UNICORN Racing repositories (MIT):
   NOTICE.md). hall.json records the sim-assets commit and the USD file's sha256.
 - Camera settings (sim_lite/sensors/camera.py) follow sim-isaac unicorn_sim/vehicles/UNICORN_5.py (640 x 480, 25 Hz,
   focal length 5 mm, horizontal aperture 20.955 mm, mount (0.316, 0, 0.051)); the near plane is 0.01 m here.
+- sim_lite/world/duct_visual.py
+    the duct tube and hoop meshes ported from sim-isaac unicorn_sim/worlds/duct/geometry.py (tube_mesh, rib_mesh,
+    commit c2caa53), with per-vertex texture coordinates; duct colours from sim-isaac's duct (after the lab's duct_sim).
+- sim_lite/data/textures/duct_weave.png
+    shading made by tools/make_duct_texture.py from sim-isaac unicorn_sim/worlds/duct/textures/weave_normal.png.
+- The car's meshes are not in this repository: tools/convert_car.py makes them from sim-assets
+  car/vehicles/UNICORN/UNICORN_5.usd (chassis SRC_dw, NUC, camera and Mid-360 CAD; see sim-assets PROVENANCE.md and
+  NOTICE.md), released as sim-lite-car_unicorn_5-1.tar.gz. Frame constants from sim-isaac unicorn_sim/vehicles/UNICORN_5.py.
