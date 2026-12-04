@@ -71,7 +71,7 @@ while not done:
 | `lidar="gl5"` | SOSLAB GL-5: 1500 beams, 270 deg, 40 Hz, range 0.05-10 m: it detects up to 10 m although its driver reports 25 m, the car's key limit on long straights (`GL5.with_(range_max=25.0)` for 25 m); noise not measured yet: 0 |
 | IMU | gyro and specific force at the IMU mount; `imu_noise="cv7"` adds the real IMU's white noise, bias and vibration |
 | wheel speed | `wheel_speed` [m/s], `erpm` (motor), `steering_angle` (wheel angle) |
-| `camera="front"` | 640 x 480 RGB, 25 Hz, about 129 x 115 deg (focal 5 mm, aperture 20.955 mm), at (0.316, 0, 0.051) from base_link: `images` (num_agents, 480, 640, 3), `image_time` |
+| `camera="front"` | 640 x 480 RGB, 25 Hz, about 129 x 115 deg (focal 5 mm, aperture 20.955 mm): `images` (num_agents, 480, 640, 3), `image_time`. **Mount provisional**: on the detection box's front face, (0.066, 0, 0.24) m from base_link, 10 deg down, so the car's own front and front wheels are in the image (the real camera is moving there; replace with the measured mount) |
 
 A scan is cast from one pose (no motion during the sweep yet). Speed on one CPU core: one step with a 40 Hz Hokuyo scan
 about 0.75 ms on the duct oval and about 1.6 ms on map f (616 wall boxes).
@@ -103,7 +103,7 @@ sim-lite view                      # a demo race at real time -> open http://127
 
 ```bash
 sim-lite fetch-hall                                          # once: the hall, about 2 MB from the GitHub release
-sim-lite fetch-car                                           # once: the car's meshes, 0.3 MB
+sim-lite fetch-car                                           # once: the car's meshes, 0.7 MB
                                                              # both sha256-checked, into ~/.local/share/sim-lite (or $SIM_LITE_ASSETS)
 ```
 
@@ -124,6 +124,9 @@ obs["images"][0]                                             # (480, 640, 3) uin
 - Cars are drawn with the real car's meshes (UNICORN_5 from sim-assets, the SRC_dw chassis decimated to ~41k triangles;
   the camera, Mid-360 and NUC as plain stand-ins, see NOTICE; front wheels steer, all wheels spin) when `sim-lite fetch-car` has been run, else as boxes (`car_visual=False` forces boxes). Contacts and
   the lidar always use the box. The camera's own car is hidden in its image.
+- Every car carries the RoboRacer **detection box** over its rear axle (130 x 126.5 x 205 mm, 0.12-0.32 m above the
+  floor; sim-assets `car/devices/detection_box`, team logo). It is part of the car for contacts and other cars' lidars:
+  RoboRacer asks every car to fill at least 12 x 12 cm in every horizontal slice 10-30 cm above the floor.
 - Duct tracks are drawn as fabric tubes with dark hoops every 10 cm (sim-isaac's duct geometry); contacts and the lidar
   use the capsule chain. `env.render_camera(0, "chase")` gives a view from 1 m behind the car.
 - One step with a 40 Hz scan, two cars with 25 Hz cameras and the hall: about 2 ms (GPU through EGL).

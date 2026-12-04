@@ -40,19 +40,23 @@ def blue_mask(img):
 
 @needs_gl
 def test_car_ahead_size_and_position():
-    env = RaceEnv(OPEN, num_agents=2, lidar=None, camera="front")
+    env = RaceEnv(OPEN, num_agents=2, lidar=None, camera="front", car_visual=False)
     d = 2.0
     obs, *_ = env.reset(poses=[[0.0, 0.0, 0.0], [d, 0.0, 0.0]])
     img = obs["images"][0]
     assert img.shape == (480, 640, 3) and img.dtype == np.uint8
-    m = blue_mask(img)
+    m = blue_mask(img)[:250]                                     # above the own car, which fills the bottom of the image
     cols = np.flatnonzero(m.any(axis=0))
-    dist = d - CAR_REAR_OVERHANG - FRONT.mount[0]                # camera to the other car's rear face
-    fx = FRONT.intrinsics()[0]
     assert cols.size, "the car ahead is not in the image"
-    assert cols.max() - cols.min() + 1 == pytest.approx(fx * CAR_WIDTH / dist, abs=2)
+    # the widest row is the bottom of the other car's rear face (floor level); its depth along the tilted optical axis
+    from sim_lite.world import BASE_LINK_HEIGHT
+    th = math.radians(FRONT.pitch_deg)
+    dx = d - CAR_REAR_OVERHANG - FRONT.mount[0]
+    depth = dx * math.cos(th) + (BASE_LINK_HEIGHT + FRONT.mount[2]) * math.sin(th)
+    fx = FRONT.intrinsics()[0]
+    widest = max(np.ptp(np.flatnonzero(r)) + 1 for r in m if r.any())
+    assert widest == pytest.approx(fx * CAR_WIDTH / depth, abs=2)
     assert 0.5 * (cols.max() + cols.min()) == pytest.approx(319.5, abs=1.5)
-    assert not m[470:, 300:340].any()                            # the camera's own car box is not drawn
 
 
 @needs_gl
@@ -95,7 +99,7 @@ def test_hall_texture_in_the_image(tmp_path):
     hall = Hall.load("hall_t", path=tiny_hall(tmp_path), transform=(0.0, 0.0, 0.0))
     env = RaceEnv(OPEN, lidar=None, camera="front", hall=hall)
     obs, *_ = env.reset(poses=[[0.0, 0.0, 0.0]])
-    c = obs["images"][0][230:250, 310:330].reshape(-1, 3).mean(axis=0)
+    c = obs["images"][0][190:210, 310:330].reshape(-1, 3).mean(axis=0)   # the wall's band (camera 0.29 m up, 10 deg down)
     assert c[0] > 120 and c[1] < 60 and c[2] < 60                 # red wall straight ahead
 
 
@@ -132,14 +136,22 @@ def test_car_visual_wheels_follow_the_car(tmp_path):
 
 
 @needs_gl
-def test_car_meshes_drawn_for_others_not_for_self(tmp_path):
+def test_car_meshes_drawn_and_own_front_in_view(tmp_path):
     from sim_lite.world import CarVisual
     env = RaceEnv(OPEN, num_agents=2, lidar=None, camera="front", car_visual=CarVisual.load(path=tiny_car(tmp_path)))
     obs, *_ = env.reset(poses=[[0.0, 0.0, 0.0], [2.0, 0.0, 0.0]])
     img = obs["images"][0].astype(int)
     red = (img[..., 0] > 150) & (img[..., 1] < 80) & (img[..., 2] < 80)
-    assert red[:, 280:360].any()                                      # the other car, ahead
-    assert not red[400:, :].any()                                     # not its own body under the camera
+    assert red[:300, 280:360].any()                                   # the other car, ahead
+    assert red[420:, 200:440].any()                                   # its own front, at the bottom (camera on the box)
     assert not blue_mask(obs["images"][0]).any()                      # no boxes drawn when meshes are there
     chase = env.render_camera(0, "chase", 320, 240)
     assert chase.shape == (240, 320, 3)
+
+
+def test_front_camera_mount_is_on_the_detection_box():
+    from sim_lite.world import DETECTION_BOX_CENTRE, DETECTION_BOX_SIZE, BASE_LINK_HEIGHT
+    x, y, z = FRONT.mount
+    assert x >= 0.5 * DETECTION_BOX_SIZE[0]                       # in front of the box face, not inside it
+    top = DETECTION_BOX_CENTRE[2] + 0.5 * DETECTION_BOX_SIZE[2] - BASE_LINK_HEIGHT
+    assert 0 < top - z < 0.05 and FRONT.pitch_deg == 10.0

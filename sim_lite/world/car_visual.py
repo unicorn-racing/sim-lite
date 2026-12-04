@@ -47,7 +47,11 @@ class CarVisual:
             metal = float(m.get("metallic", 0.0))
             spec = 0.15 + 0.6 * metal
             shin = 1.0 - 0.8 * float(m.get("roughness", 0.5))
-            out.append(f'    <material name="car_{key}" rgba="{r} {g} {b} {a}" specular="{spec:.2f}" shininess="{shin:.2f}" reflectance="{0.15 * metal:.2f}"/>')
+            tex = ""
+            if m.get("texture"):
+                out.append(f'    <texture name="car_{key}" type="2d" file="{os.path.join(self.path, m["texture"])}"/>')
+                tex = f' texture="car_{key}"'
+            out.append(f'    <material name="car_{key}"{tex} rgba="{r} {g} {b} {a}" specular="{spec:.2f}" shininess="{shin:.2f}" reflectance="{0.15 * metal:.2f}"/>')
         for p in self.meta["parts"]:
             out.append(f'    <mesh name="car_{p["part"]}_{p["material"]}" file="{os.path.join(self.path, p["file"])}" inertia="shell"/>')
         return out

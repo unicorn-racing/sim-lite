@@ -41,7 +41,7 @@ def test_builtin_tracks(name):
     assert t.centerline is not None and len(t.centerline) > 50
     m = mujoco.MjModel.from_xml_string(build_mjcf(t, 2))
     tubes = 2 * len(t.duct_runs or [])                       # a tube and its hoops per duct run (looks only)
-    assert m.ngeom == 1 + len(t.boxes) + len(t.capsules) + 2 + tubes
+    assert m.ngeom == 1 + len(t.boxes) + len(t.capsules) + 2 * 2 + tubes     # per car: car box + detection box
 
 
 def test_centerline_is_clear_of_walls():

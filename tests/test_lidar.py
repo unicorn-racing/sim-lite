@@ -52,8 +52,9 @@ def test_sees_other_car_not_itself():
     obs, *_ = env.reset(poses=[[-2.0, 0.0, 0.0], [0.0, 0.0, 0.0]])
     r0 = obs["scans"][0]
     mid = HOKUYO.beams // 2
-    # ego laser at -2 + 0.27; the other car's rear face at 0 - CAR_REAR_OVERHANG
-    assert r0[mid] == pytest.approx((0.0 - CAR_REAR_OVERHANG) - (-2.0 + HOKUYO.mount[0]), abs=1e-6)
+    # ego laser at -2 + 0.27 m, 0.18 m up: it meets the other car's detection box (its rear face 0.065 m behind the axle)
+    from sim_lite.world import DETECTION_BOX_SIZE
+    assert r0[mid] == pytest.approx((0.0 - 0.5 * DETECTION_BOX_SIZE[0]) - (-2.0 + HOKUYO.mount[0]), abs=1e-6)
     assert np.min(obs["scans"][1]) > 0.3                     # no beam hits its own body
 
 
@@ -100,3 +101,19 @@ def test_laser_height_is_base_link_plus_mount():
         env = RaceEnv(t, scan_noise=False)
         obs, *_ = env.reset(poses=[[0.0, 0.0, 0.0]])
         assert (obs["scans"][0][HOKUYO.beams // 2] < 3.0) == seen
+
+
+def test_detection_box_meets_the_roboracer_rule_and_is_seen():
+    """Every horizontal slice 10-30 cm above the floor holds at least 12 x 12 cm of the car; a lidar sees it up there."""
+    from sim_lite.world import CAR_HEIGHT, CAR_WIDTH, DETECTION_BOX_CENTRE, DETECTION_BOX_SIZE
+    lo = DETECTION_BOX_CENTRE[2] - 0.5 * DETECTION_BOX_SIZE[2]
+    hi = DETECTION_BOX_CENTRE[2] + 0.5 * DETECTION_BOX_SIZE[2]
+    for z in np.linspace(0.10, 0.30, 41):
+        in_box = lo <= z <= hi and min(DETECTION_BOX_SIZE[:2]) >= 0.12 - 0.006      # 126.5 mm >= 12 cm (rule)
+        in_body = z <= CAR_HEIGHT and CAR_WIDTH >= 0.12
+        assert in_box or in_body, z
+    # a lidar 0.28 m up (above the car body) sees the other car only through its box
+    env = RaceEnv(room(), num_agents=2, scan_noise=False,
+                  lidar=HOKUYO.with_(mount=(0.27, 0.0, 0.28 - 0.0525)))
+    obs, *_ = env.reset(poses=[[-2.0, 0.0, 0.0], [0.0, 0.0, 0.0]])
+    assert obs["scans"][0][HOKUYO.beams // 2] == pytest.approx(-0.065 - (-2.0 + 0.27), abs=1e-6)

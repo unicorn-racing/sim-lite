@@ -34,6 +34,14 @@ import numpy as np
 # sim-isaac unicorn_sim/vehicles/UNICORN_5.py (c2caa53)
 REAR_AXLE_X, AXLE_Z, WHEEL_RADIUS = -0.166, -0.036, 0.0525
 WHEELS = ("fl_wheel", "fr_wheel", "rl_wheel", "rr_wheel")
+# the RoboRacer detection box (sim-assets car/devices/detection_box), over the rear axle with its bottom 0.066 m above
+# base_link (racing-isaac-sim 2026-11-29); its USD spans (0, 0, 0)-(130, 126.5, 205) mm
+DETECTION_BOX_USD = "car/devices/detection_box/detection_box.usd"
+DETECTION_BOX_OFFSET = (-0.065, -0.06325, WHEEL_RADIUS + 0.066)
+LOGO_MAX_PX = 1024
+# the front camera's provisional mount (sim-lite sensors/camera.py FRONT): on the box face, 0.24 m above base_link.
+# The camera's stand-in is drawn there, its back on the box face; the real camera is moving there (not measured yet).
+CAMERA_MOUNT_X, CAMERA_MOUNT_Z = 0.065, WHEEL_RADIUS + 0.24
 DEVICES = {  # path part -> (name, stand-in shape, credit and terms from sim-assets NOTICE.md)
     "/base_link/NUC14PRO_slim/": ("nuc", "box", "ASUS NUC 14 Pro (slim): NUC 14 Pro model (c) ASUSTeK; ASUS public chassis STEP, no redistribution permission stated"),
     "/base_link/lidar/": ("mid360", "cylinder", "Livox Mid-360: Livox Mid-360 3D model (c) Livox; Livox website terms, no redistribution permission"),
@@ -114,6 +122,68 @@ def _decimate(v, f, target):
     return np.asarray(v2, np.float64), np.asarray(f2, np.int64)
 
 
+def _write_obj_uv(path, v, uv):
+    """Triangles with their corners not shared: v (3T, 3), uv (3T, 2)."""
+    with open(path, "w") as fh:
+        fh.write("".join(f"v {a:.5f} {b:.5f} {c:.5f}\n" for a, b, c in v))
+        fh.write("".join(f"vt {a:.5f} {b:.5f}\n" for a, b in uv))
+        fh.write("".join(f"f {i}/{i} {i + 1}/{i + 1} {i + 2}/{i + 2}\n" for i in range(1, len(v) + 1, 3)))
+
+
+def detection_box(assets: str, dst: str, Usd, UsdGeom, UsdShade) -> list[dict]:
+    """The detection box as car parts (one per material, logo texture kept); [] if sim-assets has no box."""
+    usd = os.path.join(assets, DETECTION_BOX_USD)
+    if not os.path.isfile(usd):
+        return []
+    from PIL import Image
+    stage = Usd.Stage.Open(usd)
+    mpu = UsdGeom.GetStageMetersPerUnit(stage)
+    cache = UsdGeom.XformCache(Usd.TimeCode.Default())
+    parts = []
+    for prim in stage.Traverse():
+        if not prim.IsA(UsdGeom.Mesh) or "/Visuals/" not in str(prim.GetPath()):
+            continue
+        mesh = UsdGeom.Mesh(prim)
+        pts = np.asarray(mesh.GetPointsAttr().Get(), np.float64)
+        counts = np.asarray(mesh.GetFaceVertexCountsAttr().Get(), np.int64)
+        idx = np.asarray(mesh.GetFaceVertexIndicesAttr().Get(), np.int64)
+        M = np.asarray(cache.GetLocalToWorldTransform(prim), np.float64)
+        wp = (pts @ M[:3, :3] + M[3, :3]) * mpu + np.array(DETECTION_BOX_OFFSET)
+        st = np.asarray(UsdGeom.PrimvarsAPI(prim).GetPrimvar("st").ComputeFlattened(), np.float64)
+        per_vertex = len(st) == len(pts)                    # declared faceVarying, stored per point
+        face_mat = [UsdShade.MaterialBindingAPI(prim).ComputeBoundMaterial()[0]] * len(counts)
+        for sub in UsdGeom.Subset.GetAllGeomSubsets(mesh):
+            m = UsdShade.MaterialBindingAPI(sub.GetPrim()).ComputeBoundMaterial()[0]
+            for fi in sub.GetIndicesAttr().Get() or []:
+                face_mat[int(fi)] = m
+        groups, start = {}, 0
+        for fi, c in enumerate(counts):
+            g = groups.setdefault(str(face_mat[fi].GetPath()) if face_mat[fi] else "", {"v": [], "uv": [], "mat": face_mat[fi]})
+            for k in range(1, c - 1):                      # both windings: the USD's faces are not all wound outwards
+                for tri in ((start, start + k, start + k + 1), (start, start + k + 1, start + k)):
+                    for j in tri:
+                        g["v"].append(wp[idx[j]]); g["uv"].append(st[idx[j]] if per_vertex else st[j])
+            start += c
+        for gk, g in groups.items():
+            ins = _shader_inputs(g["mat"], UsdShade)
+            name = "detection_box_" + (_safe(g["mat"].GetPath().name).lower() if g["mat"] else "default")
+            mat = {"rgba": [float(v) for v in ins.get("diffuse_color_constant", (0.95, 0.95, 0.95))] + [1.0], "metallic": 0.0,
+                   "roughness": float(ins.get("reflection_roughness_constant", 0.5) or 0.5)}
+            tex = ins.get("diffuse_texture")
+            if tex is not None and tex.resolvedPath:
+                im = Image.open(tex.resolvedPath).convert("RGBA")
+                bg = Image.new("RGBA", im.size, (242, 242, 242, 255)); bg.alpha_composite(im)
+                im = bg.convert("RGB")
+                im.thumbnail((LOGO_MAX_PX, LOGO_MAX_PX), Image.LANCZOS)
+                os.makedirs(os.path.join(dst, "textures"), exist_ok=True)
+                im.save(os.path.join(dst, "textures", f"{name}.png"), optimize=True)
+                mat = {"rgba": [1.0, 1.0, 1.0, 1.0], "metallic": 0.0, "roughness": 0.6, "texture": f"textures/{name}.png"}
+            _write_obj_uv(os.path.join(dst, "meshes", f"body_{name}.obj"), np.asarray(g["v"]), np.asarray(g["uv"]))
+            parts.append({"part": "body", "file": f"meshes/body_{name}.obj", "material": name, "centre": [0.0, 0.0, 0.0],
+                          "triangles": len(g["v"]) // 3, "_mat": mat})
+    return parts
+
+
 def _write_obj(path, v, f):
     with open(path, "w") as fh:
         fh.write("".join(f"v {a:.5f} {b:.5f} {c:.5f}\n" for a, b, c in v))
@@ -180,7 +250,12 @@ def convert(assets: str, car: str, out: str, triangles: int = 40000, third_party
     for name, d in sorted(devices.items()):                # stand-ins in the main colour of each left-out mesh
         _, rgb, metal, rough = max(d["col"].values(), key=lambda t: t[0])
         key = "stand_in_" + name
-        v, f = _stand_in(d["shape"], d["lo"], d["hi"])
+        lo, hi = d["lo"], d["hi"]
+        if name == "camera":                               # moved onto the detection box's front face
+            size = hi - lo
+            lo = np.array([CAMERA_MOUNT_X, -0.5 * size[1], CAMERA_MOUNT_Z - 0.5 * size[2]])
+            hi = lo + size
+        v, f = _stand_in(d["shape"], lo, hi)
         groups[("body", key)] = {"v": list(v[f.reshape(-1)]), "f": [[3 * i, 3 * i + 1, 3 * i + 2] for i in range(len(f))],
                                  "rgb": rgb, "metal": metal, "rough": rough}
     total = sum(len(g["f"]) for g in groups.values())
@@ -211,6 +286,11 @@ def convert(assets: str, car: str, out: str, triangles: int = 40000, third_party
         meta["materials"][key] = {"rgba": g["rgb"] + [1.0], "metallic": g["metal"], "roughness": g["rough"]}
         meta["parts"].append({"part": part, "file": f"meshes/{name}.obj", "material": key, "centre": centre, "triangles": int(len(f))})
         allv.append(v + np.array(centre))
+    box_parts = detection_box(assets, dst, Usd, UsdGeom, UsdShade)
+    for p in box_parts:
+        meta["materials"][p["material"]] = p.pop("_mat")
+        meta["parts"].append(p)
+    meta["detection_box"] = bool(box_parts)
     allv = np.concatenate(allv)
     meta["outline"] = {"min": allv.min(0).round(4).tolist(), "max": allv.max(0).round(4).tolist()}
     meta["third_party_meshes"] = bool(third_party)
@@ -230,6 +310,10 @@ def notice(meta: dict, devices: dict, third_party: bool) -> str:
              "", "What is here:",
              "- meshes/body_*.obj, meshes/*_wheel_*.obj: the chassis SRC_dw (body, arms, shocks, knuckles, wheels), made by",
              "  UNICORN Racing (HMCLab, UNIST), MIT License, as in sim-assets; welded, decimated, moved to the car frame."]
+    if meta.get("detection_box"):
+        lines += ["- meshes/body_detection_box_*.obj, textures/detection_box_*.png: the RoboRacer detection box of sim-assets",
+                  "  (car/devices/detection_box, made by UNICORN Racing, MIT) over the rear axle; the logo is the UNICORN Racing",
+                  "  team logo (scaled down)."]
     if third_party:
         lines += ["- The camera, Livox Mid-360 and ASUS NUC 14 Pro meshes are the manufacturers' CAD, merged into body_*.obj.",
                   "  They are NOT MIT and have no confirmed permission to redistribute: SENSING Technology camera model (all rights",
@@ -239,7 +323,8 @@ def notice(meta: dict, devices: dict, third_party: bool) -> str:
         lines += ["- meshes/body_stand_in_*.obj: plain shapes made by convert_car.py (MIT) where sim-assets has third-party CAD",
                   "  that this folder does not contain:"]
         for name, d in sorted(devices.items()):
-            lines.append(f"    {name}: a {d['shape']} with the outline and main colour of the {d['credit']}.")
+            where = " (drawn at the camera's new, provisional mount on the detection box)" if name == "camera" else ""
+            lines.append(f"    {name}: a {d['shape']} with the outline and main colour of the {d['credit']}{where}.")
     lines += ["", "Terms of every sim-assets file and where it came from: sim-assets NOTICE.md and PROVENANCE.md",
               "(https://github.com/unicorn-racing/sim-assets).", ""]
     return "\n".join(lines)
