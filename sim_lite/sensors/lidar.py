@@ -54,6 +54,14 @@ LIDARS = {"hokuyo": HOKUYO, "gl5": GL5}
 RAY_GROUPS = np.array([1, 1, 0, 0, 0, 0], dtype=np.uint8)      # walls and cars, not the floor
 
 
+def _multi_ray(model, data, pnt, vec, exclude_body, geomid, dist, nray, cutoff):
+    """mj_multiRay; MuJoCo >= 3.5 takes a ``normal`` output argument, older versions do not."""
+    try:
+        mujoco.mj_multiRay(model, data, pnt, vec, RAY_GROUPS, 1, exclude_body, geomid, dist, None, nray, cutoff)
+    except TypeError:
+        mujoco.mj_multiRay(model, data, pnt, vec, RAY_GROUPS, 1, exclude_body, geomid, dist, nray, cutoff)
+
+
 class Lidar:
     """Casts scans for one :class:`LidarSpec` in a MuJoCo model."""
 
@@ -76,8 +84,7 @@ class Lidar:
         a = yaw + self._angles
         self._vec[:, 0] = np.cos(a)
         self._vec[:, 1] = np.sin(a)
-        mujoco.mj_multiRay(model, data, pnt, self._vec.reshape(-1), RAY_GROUPS, 1, exclude_body, self._geom, self._dist,
-                           None, sp.beams, sp.range_max)
+        _multi_ray(model, data, pnt, self._vec.reshape(-1), exclude_body, self._geom, self._dist, sp.beams, sp.range_max)
         r = self._dist.copy()
         hit = (self._geom >= 0) & (r >= 0)
         if noise and sp.noise_std > 0:
